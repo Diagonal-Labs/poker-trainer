@@ -13,7 +13,8 @@ class _Model(BaseModel):
 
 class SeatIn(_Model):
     seat: int = Field(ge=0, le=9)
-    personaId: str | None = None  # None marks the human seat
+    personaId: str | None = None  # the playing style; None marks the human seat
+    name: str | None = Field(default=None, max_length=20)  # who sits there; style is separate
     stack: int = Field(gt=0)
 
 
@@ -42,7 +43,8 @@ class HandRequest(_Model):
 
 class SeatOut(_Model):
     seat: int
-    name: str
+    name: str  # the person's name, shown at the table
+    style: str | None  # the playing style (persona) they use; None for the human
     personaId: str | None
     position: str
     stack: int

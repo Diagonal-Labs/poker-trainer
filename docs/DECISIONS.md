@@ -208,6 +208,21 @@ From playing and feedback on the table. Decided on my own. Review.
   (was 28). `callBonus` is -0.15 (was -0.1).
 - Results: every persona's VPIP and PFR are inside their target ranges again; see `docs/postflop_simulation.md`.
 
+## Slice 9
+
+- **Seats are people with names; play style is a separate setting.** Before, some seats showed a person's name (Dave)
+  and others the style (Maniac, Nit). Now every opponent shows only a name, and each seat has a name box and a
+  style (persona) menu in the Players panel. Defaults: Walt (nit), Dave (calling station), Priya (loose-aggressive
+  regular), Tony (maniac), Linda (solid regular). The style is shown only as a tooltip on the seat.
+- **Style names.** The persona that was called "Dave" is now "Calling station" (its id `dave_station` is unchanged,
+  since files and tests refer to it). Persona names are now always styles.
+- **Changes apply from the next hand**, never mid-hand (a hand is replayed from its actions, so changing a style in
+  the middle would change old decisions). The panel says so while there are pending changes. "New session" keeps the
+  current setup.
+- **API:** `seats[].name` is the person's name (blank falls back to the style's name) and the response adds
+  `seats[].style`. Names are the table's choice, so nothing in the engines or the persona files knows about them.
+- **Saved sessions** from before this change are migrated to the default names.
+
 ## Earlier (see the design doc)
 
 - PokerKit 0.7.x pinned, wrapped behind `game_engine.rules`. eval7 for all equity.

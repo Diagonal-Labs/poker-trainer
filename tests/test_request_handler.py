@@ -164,3 +164,21 @@ def test_bot_actions_carry_a_think_time_inside_the_persona_tempo() -> None:
     again = client.post("/api/hand", json=body).json()
     assert [e["thinkMs"] for e in again["events"]] == [e["thinkMs"] for e in view["events"]]
     assert all(e["thinkMs"] is None for e in view["events"] if e["seat"] == view["hero"])
+
+
+def test_seats_show_the_chosen_names_and_keep_the_style_separate() -> None:
+    client = TestClient(create_app())
+    seats = _seats()
+    for seat, name in zip(seats[1:], ["Walt", "Dave", "Priya", "Tony", "Linda"], strict=True):
+        seat["name"] = name
+    seats[2]["name"] = "  "  # blank falls back to the style's name
+    body = {"seed": 4, "handNumber": 0, "button": 2, "seats": seats, "actions": []}
+    view = client.post("/api/hand", json=body).json()
+    by_seat = {s["seat"]: s for s in view["seats"]}
+    assert by_seat[1]["name"] == "Walt" and by_seat[1]["style"] == "Calling station"
+    assert by_seat[2]["name"] == "Fit-or-fold"
+    assert by_seat[0]["name"] == "You" and by_seat[0]["style"] is None
+    # the same name can use any style: swap the style and the person stays
+    seats[1]["personaId"] = "nit"
+    swapped = client.post("/api/hand", json={**body, "seats": seats}).json()
+    assert swapped["seats"][1]["name"] == "Walt" and swapped["seats"][1]["style"] == "Nit"
