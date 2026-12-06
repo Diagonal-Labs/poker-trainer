@@ -111,7 +111,8 @@ Decided on my own, as asked. Review these.
 ## Slice 5
 
 - **Build order changed.** The playable table moved ahead of storage so the product can be tested early (UAT in
-  slices, not only code). Storage and hand history are now slice 7, tells and polish slice 8.
+  slices, not only code). Game-feel UI is slice 6, fixes from playing slice 7, storage and hand history slice 8,
+  tells and habits slice 9.
 - **One endpoint, stateless.** `POST /api/hand` takes the seed, hand number, button, seats and every action so
   far; the server replays the hand, runs bots until the human must act, and returns the table, the legal
   options and the full action list to send back. Bots do not decide again for replayed actions.
@@ -131,6 +132,27 @@ Decided on my own, as asked. Review these.
   import calibration; calibration uses it too.
 - **Project root** for `data/` and `frontend/` comes from `POKERSIM_ROOT`, else the working directory, else the
   source checkout (the Docker image runs from /app).
+
+## Slice 6
+
+Decided on my own after the request to make the table feel like a game. Review these.
+
+- **Order of play on screen.** Deal one card at a time from a deck at the table, starting with the small blind and
+  ending with the button, two rounds. Your cards flip when the deal is done. Then each action plays in turn: the
+  seat lights up, a bot shows "thinking..." (about 0.65 s), then its action appears as a tag by its seat
+  (Folds, Calls $6, Raises to $20, all-in), its chips move out, and the next seat lights up. At the end of a
+  street the chips sweep to the pot, then the board is dealt one card at a time. Showdown cards turn over as
+  players show, and winners get a +$ tag.
+- **The server sends the table after every action** (`events[].after`) plus the table before the first new one
+  (`before`) and the deal order. The page only draws; it never works out chips itself. `seen` in the request says
+  how many actions the page already shows, so your own action is animated too. Without `seen` nothing already
+  played is animated (a page reload shows the table as it stands).
+- **How the engine gives these steps.** `run_until_human_turn` takes an optional `observer` called after every
+  applied action, so the web table sees each step without the engine knowing about the web.
+- **Speed menu** (Slow, Normal, Fast, Instant), remembered in the browser. Clicking the table skips the rest of the
+  current step's animation.
+- **Still no sound, and no per-bot think time by persona.** Every bot thinks the same time for now.
+- **Position of the top seat moved** down a little so its cards stay on the table.
 
 ## Earlier (see the design doc)
 

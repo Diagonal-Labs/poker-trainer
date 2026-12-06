@@ -30,6 +30,7 @@ class HandRequest(_Model):
     button: int
     seats: list[SeatIn] = Field(min_length=2, max_length=10)
     actions: list[ActionIn] = []
+    seen: int | None = Field(default=None, ge=0)  # actions the page already shows; default all
 
     @model_validator(mode="after")
     def _one_human(self) -> HandRequest:
@@ -58,6 +59,23 @@ class LegalOut(_Model):
     maxRaiseTo: int
 
 
+class SeatTable(_Model):
+    seat: int
+    stack: int
+    bet: int
+    inHand: bool
+    allIn: bool
+
+
+class TableOut(_Model):
+    """The public table at one moment, for the page to draw between animation steps."""
+
+    street: str
+    board: list[str]
+    pot: int
+    seats: list[SeatTable]
+
+
 class EventOut(_Model):
     index: int
     seat: int
@@ -65,6 +83,7 @@ class EventOut(_Model):
     kind: str
     amount: int
     reason: str | None = None  # why a bot acted; only for actions made in this request
+    after: TableOut | None = None  # the table right after this action (for actions not yet seen)
 
 
 class ResultOut(_Model):
@@ -82,6 +101,9 @@ class NextHandOut(_Model):
 class HandResponse(_Model):
     actions: list[ActionIn]  # the full list, to send back with the next action
     events: list[EventOut]
+    seen: int  # actions the page already had; animate the events from this index on
+    before: TableOut  # the table after those seen actions
+    dealOrder: list[int]  # seats in the order cards are dealt: small blind first, button last
     street: str
     board: list[str]
     pot: int
