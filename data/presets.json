@@ -14,7 +14,7 @@
   "maxFoldPerOpponent": 0.55,
   "raiseCalledPenalty": 0.1,
   "shoveMaxPotMultiple": 2.5,
-  "callBonus": 0.2
+  "callBonus": -0.1
  },
  "perceptionScales": {
   "money": {
@@ -31,7 +31,9 @@
     0.0
    ],
    "dollarReferenceBB": 10,
-   "bigBetRatio": 0.9
+   "bigBetRatio": 0.9,
+   "dollarFeelCap": 1.2,
+   "bigBetMaxScale": 2.5
   },
   "multiway": {
    "equityPerExtraOpponent": [

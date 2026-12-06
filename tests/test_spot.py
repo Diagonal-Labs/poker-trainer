@@ -1,4 +1,5 @@
 from pokersim.decision_engine.spot import find_spot
+from pokersim.game_engine.rules import Action
 from tests.helpers import context, new_hand, play
 
 
@@ -41,3 +42,15 @@ def test_the_small_blind_and_button_get_their_own_groups() -> None:
     assert find_spot(context(hand)).position_group == "button"
     hand = play(hand, "fold")
     assert find_spot(context(hand)).position_group == "sb"
+
+
+def test_a_shove_is_played_as_the_next_spot_up() -> None:
+    hand = new_hand()
+    hand.apply(Action("raise", 6))
+    assert find_spot(context(hand)).spot == "vs_raise"  # a normal open
+    hand = new_hand()
+    legal = hand.legal()
+    assert legal is not None
+    hand.apply(Action("raise", legal.max_raise_to))
+    info = find_spot(context(hand))
+    assert info.spot == "vs_3bet" and info.raises == 1

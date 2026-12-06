@@ -19,8 +19,8 @@ Early build, in slices. See the build order in the design doc.
 | 3 | Preflop bots and simulation check of VPIP and PFR | done |
 | 4 | Postflop decision engine | done |
 | 5 | Playable table: hand endpoint and a bare web page, to play the bots (UAT) | done |
-| 6 | Game-feel UI: dealing, turn-by-turn action, chips and streets animated | in review |
-| 7 | Fixes and calibration from playing | |
+| 6 | Game-feel UI: dealing, turn-by-turn action, chips and streets animated | done |
+| 7 | Fixes from playing: all-in response, profile tuning, peek at cards | in review |
 | 8 | Storage and hand history | |
 | 9 | Tells, habits, full personas | |
 

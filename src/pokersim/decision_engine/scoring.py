@@ -68,7 +68,9 @@ def baseline_scores(
         out.append(Candidate("check", "check", 0, r * eq))
     base = tuning.baseline
     if "call" in kinds:
-        value = r * eq * (pot + state.to_call) / pot - perception.call_cost + base["callBonus"]
+        # callBonus stands in for implied odds, which a call that puts the bot all-in does not have
+        implied = base["callBonus"] * max(1 - state.to_call / max(state.stack, 1), 0.0)
+        value = r * eq * (pot + state.to_call) / pot - perception.call_cost + implied
         out.append(Candidate("call", "call", 0, value))
     for option in options:
         added = option.amount - state.my_bet  # chips this action puts in

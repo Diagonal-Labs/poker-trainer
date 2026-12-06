@@ -42,6 +42,8 @@
   @keyframes dealin { from { transform:translateY(-70px) scale(.55) rotateY(90deg); opacity:0; } to { transform:none; opacity:1; } }
   @keyframes flip { from { transform:rotateY(90deg); } to { transform:none; } }
   @keyframes pop { from { transform:translateX(-50%) scale(.6); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
+  .card.peek { outline:2px dashed #7fb0e8; outline-offset:1px; }
+  .seat:not(.hero) { cursor:pointer; }
   .status { color:var(--dim); } .hint { color:var(--dim); font-size:12px; }
   .plate { background:#0a140f; border:2px solid #24382d; border-radius:12px; padding:6px 8px; }
   .seat.acting .plate { border-color:var(--gold); box-shadow:0 0 14px #f2c14ecc; }
@@ -88,13 +90,14 @@
       <div class="center"><div class="pot" id="pot"></div><div class="board" id="board"></div></div>
     </div>
     <div class="actions" id="actions"></div>
-    <div class="hint" id="hint">Click the table to skip the animation.</div>
+    <div class="hint" id="hint">Click the table to skip the animation. Click an opponent to peek at their cards.</div>
     <div class="banner" id="banner" hidden></div>
   </section>
   <aside>
     <h3>Opponents</h3>
     <div class="setup" id="setup"></div>
     <label class="opt"><input type="checkbox" id="reasons"> Show why bots acted (debug)</label>
+    <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
     <h3>Hand log</h3>
     <div class="log" id="log"></div>
   </aside>
@@ -118,6 +121,7 @@ let actions = [];     // actions of the current hand
 let reasons = {};     // event index -> why a bot acted
 let display = null;   // what is drawn right now (it lags the server while animating)
 let busy = false;
+let peekSeats = new Set(); // seats the player clicked to peek at, for this hand
 let skip = false;
 let factor = 1;       // animation speed: 0 is instant
 
@@ -154,7 +158,7 @@ function newSession() {
   startHand();
 }
 
-async function startHand() { actions = []; reasons = {}; $("banner").hidden = true; await step(null); }
+async function startHand() { actions = []; reasons = {}; peekSeats = new Set(); $("banner").hidden = true; await step(null); }
 
 async function step(action) {
   if (busy) return;
@@ -162,15 +166,39 @@ async function step(action) {
   try {
     const seen = actions.length;
     const next = action ? [...actions, action] : actions;
-    const v = await api("/api/hand", { seed: session.seed, handNumber: session.handNumber, button: session.button, seats: seatsPayload(), actions: next, seen });
+    const asked = peekList();
+    const v = await api("/api/hand", { seed: session.seed, handNumber: session.handNumber, button: session.button, seats: seatsPayload(), actions: next, seen, peek: asked });
     actions = v.actions;
     for (const e of v.events) if (e.reason) reasons[e.index] = e.reason;
     view = v; save();
     await present(v);
+    if (JSON.stringify(asked) !== JSON.stringify(peekList())) await peekRefresh();
   } catch (e) {
     $("banner").hidden = false; $("banner").textContent = "Error: " + e.message;
   }
   busy = false; renderActions();
+}
+
+function peekList() {
+  if ($("peekall").checked) return [1, 2, 3, 4, 5];
+  return [...peekSeats].sort();
+}
+
+// Ask the server for the cards of the seats being peeked at, without replaying any animation.
+async function peekRefresh() {
+  if (!view || !session) return;
+  try {
+    const v = await api("/api/hand", { seed: session.seed, handNumber: session.handNumber, button: session.button, seats: seatsPayload(), actions, seen: actions.length, peek: peekList() });
+    const by = {}; for (const s of v.seats) by[s.seat] = s.peek;
+    for (const s of view.seats) s.peek = by[s.seat] || null;
+    render({ keepControls: true });
+  } catch (e) { /* peeking is optional; ignore a failed refresh */ }
+}
+
+function togglePeek(seat) {
+  if (seat === view.hero) return;
+  if (peekSeats.has(seat)) peekSeats.delete(seat); else peekSeats.add(seat);
+  peekRefresh();
 }
 
 function nextHand() {
@@ -347,7 +375,7 @@ async function finish(v, info) {
 
 // ---- drawing ------------------------------------------------------------------------------
 
-function render() {
+function render(opts) {
   if (!view || !display) return;
   const t = $("table");
   t.querySelectorAll(".seat,.bet").forEach((n) => n.remove());
@@ -362,12 +390,15 @@ function render() {
     el.className = "seat" + (i === view.hero ? " hero" : "") + (d.inHand ? "" : " folded") + (display.acting === i ? " acting" : "");
     el.style.left = spot[0] + "%"; el.style.top = spot[1] + "%";
     const hole = document.createElement("div"); hole.className = "hole";
-    if (d.inHand || d.faceUp) {
+    const real = d.faceUp && s.cards;
+    if (d.inHand || d.faceUp || s.peek) {
       for (let k = 0; k < d.dealt; k++) {
-        const card = d.faceUp && s.cards ? s.cards[k] : null;
-        hole.appendChild(cardEl(card, i === view.hero && d.faceUp && !display.flipped ? " flip" : ""));
+        const peeked = !real && s.peek;
+        const card = real ? s.cards[k] : peeked ? s.peek[k] : null;
+        hole.appendChild(cardEl(card, (i === view.hero && d.faceUp && !display.flipped ? " flip" : "") + (peeked ? " peek" : "")));
       }
     }
+    if (i !== view.hero) { el.title = "Click to peek at this player's cards"; el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
     const plate = document.createElement("div"); plate.className = "plate";
     plate.innerHTML = '<div class="name">' + s.name + (s.isButton ? '<span class="dealer">D</span>' : "") + '</div><div class="meta">' + s.position + '</div><div class="stack">$' + d.stack + (d.allIn ? " all-in" : "") + "</div>";
     el.appendChild(hole); el.appendChild(plate);
@@ -384,7 +415,7 @@ function render() {
   $("net").textContent = (net >= 0 ? "+$" : "-$") + Math.abs(net);
   $("hands").textContent = session.hands + (display.done ? 1 : 0);
   renderLog();
-  if (!busy || display.status) renderActions();
+  if ((!busy || display.status) && !(opts && opts.keepControls)) renderActions();
 }
 
 function describe(e) {
@@ -469,6 +500,7 @@ function renderSetup() {
 
 $("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset.")) newSession(); };
 $("reasons").onchange = () => view && display && renderLog();
+$("peekall").onchange = () => peekRefresh();
 $("table").addEventListener("click", () => { skip = true; });
 $("speed").onchange = () => { factor = Number($("speed").value); try { localStorage.setItem("pokersim-speed", $("speed").value); } catch (e) { /* ignore */ } };
 

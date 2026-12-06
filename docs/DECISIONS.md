@@ -154,6 +154,33 @@ Decided on my own after the request to make the table feel like a game. Review t
 - **Still no sound, and no per-bot think time by persona.** Every bot thinks the same time for now.
 - **Position of the top seat moved** down a little so its cards stay on the table.
 
+## Slice 7
+
+From playing: everyone folded to my all-ins, and I wanted to look at opponents' cards. Decided on my own. Review.
+
+- **Bug found: perceived call price used the wrong pot.** Scores are in units of the pot including the bet, but
+  the perceived price divided by the pot before it, so a 100 big blind shove cost "20 pots" and no bot could
+  call it. Fixed in `perception.py`. This also means the slice 4 tuning had been compensating for it (the `callBonus`
+  of 0.2 and several scales), so the postflop numbers were retuned (below).
+- **Dollar feel is capped** (`dollarFeelCap` 1.2 pots): a huge amount scares, but not infinitely.
+- **Big-bet flag scales with the bet** (Level 2): strength grows with the bet up to `bigBetMaxScale` (2.5) times.
+- **Range narrowing by bet size (Level 3).** The bettor's assumed range narrows with the bet (kept share 1.0,
+  0.85, 0.7, 0.5, 0.35 for bets up to 0.4, 0.8, 1.5, 3 pots and beyond), down to a floor of 6 percent.
+- **`callBonus` (implied odds stand-in) is now -0.1 and fades to zero when the call is all-in** (no implied odds
+  once everything is in).
+- **Stickiness pull fades for huge bets** (peaks at a pot, shrinks after), and an aggressive bot's call penalty is
+  halved (0.25 of its aggression, was 0.5), so the maniac stops folding as much.
+- **Bias scales**: stickiness 0.35 (was 0.6), aggression 0.12 (was 0.08). Persona data: Dave stickiness 1.0,
+  maniac stickiness 0.3, solid regular aggression 0.5 (it was passive, AF 1.0).
+- **Preflop:** a raise of 30 or more big blinds to call is played as the next spot up (`find_spot`): a bot facing a
+  100 big blind shove uses its 3-bet defence, and its 4-bet defence if it was already a 3-bet. Charts are
+  unchanged. Dave's call rate against a preflop shove is still low (28 percent); widen his `vs_3bet` and `vs_4bet`.
+- **Peek.** The request can carry `peek` (a list of seats); the response then includes those seats' cards in
+  `seats[].peek`. The page has "Show all opponents' cards" and click-an-opponent. Cards are never sent unless
+  asked, and peeking changes nothing in the hand. A training aid, so a future online version should drop it.
+- **`tools/simulate_shoves.py`** measures the call rate against a shove, by street.
+- Numbers are in `docs/postflop_simulation.md`.
+
 ## Earlier (see the design doc)
 
 - PokerKit 0.7.x pinned, wrapped behind `game_engine.rules`. eval7 for all equity.

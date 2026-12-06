@@ -131,3 +131,16 @@ def test_the_players_own_action_is_animated_when_the_page_says_what_it_has_seen(
     body.pop("seen")
     plain = client.post("/api/hand", json=body).json()
     assert all(e["after"] is None for e in plain["events"][: len(body["actions"])])
+
+
+def test_opponent_cards_are_sent_only_when_the_player_asks_to_peek() -> None:
+    client = TestClient(create_app())
+    body = {"seed": 4, "handNumber": 0, "button": 2, "seats": _seats(), "actions": []}
+    plain = client.post("/api/hand", json=body).json()
+    assert all(s["peek"] is None for s in plain["seats"])
+    body["peek"] = [1, 3, 0]  # the player's own seat is ignored: its cards are always shown
+    peeked = client.post("/api/hand", json=body).json()
+    got = {s["seat"]: s["peek"] for s in peeked["seats"]}
+    assert got[1] and len(got[1]) == 2 and got[3] and got[0] is None and got[2] is None
+    # peeking never changes the hand
+    assert [e["kind"] for e in peeked["events"]] == [e["kind"] for e in plain["events"]]

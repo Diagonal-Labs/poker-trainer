@@ -30,6 +30,7 @@ class HandRequest(_Model):
     button: int
     seats: list[SeatIn] = Field(min_length=2, max_length=10)
     actions: list[ActionIn] = []
+    peek: list[int] = []  # seats whose hole cards the player asks to see (a training aid)
     seen: int | None = Field(default=None, ge=0)  # actions the page already shows; default all
 
     @model_validator(mode="after")
@@ -50,6 +51,7 @@ class SeatOut(_Model):
     allIn: bool
     isButton: bool
     cards: list[str] | None  # the human's cards always; others only once shown at showdown
+    peek: list[str] | None = None  # cards the player asked to see (the `peek` request field)
 
 
 class LegalOut(_Model):
