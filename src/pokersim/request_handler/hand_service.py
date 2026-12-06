@@ -14,7 +14,7 @@ from pokersim.decision_engine.bot_factory import make_bot
 from pokersim.decision_engine.bot_seat import BotSeat
 from pokersim.decision_engine.equity import EquityModel
 from pokersim.decision_engine.presets import Tuning
-from pokersim.game_engine.game import next_button, replay_hand, run_until_human_turn, start_hand
+from pokersim.game_engine.game import next_button, run_until_human_turn, start_hand
 from pokersim.game_engine.rules import Action, HandSetup, IllegalAction, RulesHand, SeatEntry
 from pokersim.game_engine.seats import HumanSeat, Seat
 from pokersim.request_handler.models import (
@@ -26,6 +26,8 @@ from pokersim.request_handler.models import (
     NextHandOut,
     ResultOut,
     SeatOut,
+    SeatTable,
+    TableOut,
 )
 from pokersim.storage.persona_library import PersonaLibrary
 
@@ -105,17 +107,62 @@ def play(req: HandRequest, data_dir: Path) -> HandResponse:
     }
     seats: Mapping[int, Seat] = {**bots, hero: HumanSeat()}
     actions = [Action(a.kind, a.amount) for a in req.actions]
+    seen = len(actions) if req.seen is None else min(req.seen, len(actions))
+    tables: dict[int, TableOut] = {}  # event index -> the table right after that action
+    hand = start_hand(setup, req.seed, req.handNumber)
+    before = _table(hand)
     try:
-        hand = (
-            replay_hand(setup, req.seed, req.handNumber, actions)
-            if actions
-            else start_hand(setup, req.seed, req.handNumber)
-        )
+        for i, action in enumerate(actions):
+            if i == seen:
+                before = _table(hand)
+            hand.apply(action)
+            if i >= seen:
+                tables[i] = _table(hand)
     except IllegalAction as exc:
         raise ValueError(str(exc)) from exc
     known = len(hand.history)
-    step = run_until_human_turn(hand, seats, req.seed, req.handNumber)
-    return _describe(req, hand, bots, hero, known, step.waiting_for, step.complete)
+    if seen == known:
+        before = _table(hand)
+
+    def record(h: RulesHand) -> None:
+        tables[len(h.history) - 1] = _table(h)
+
+    step = run_until_human_turn(hand, seats, req.seed, req.handNumber, record)
+    deal_order = _deal_order(hand)
+    return _describe(
+        req,
+        hand,
+        bots,
+        hero,
+        known,
+        step.waiting_for,
+        step.complete,
+        seen,
+        before,
+        tables,
+        deal_order,
+    )
+
+
+def _table(hand: RulesHand) -> TableOut:
+    snap = hand.snapshot()
+    return TableOut(
+        street=snap.street,
+        board=list(snap.board),
+        pot=snap.pot,
+        seats=[
+            SeatTable(seat=s.seat, stack=s.stack, bet=s.bet, inHand=s.in_hand, allIn=s.all_in)
+            for s in snap.seats
+        ],
+    )
+
+
+def _deal_order(hand: RulesHand) -> list[int]:
+    """Seats clockwise from the small blind to the button, the order a dealer deals in."""
+    seats = sorted(s.seat for s in hand.snapshot().seats)
+    button = hand.snapshot().button
+    after = [x for x in seats if x > button] + [x for x in seats if x <= button]
+    return after
 
 
 def _describe(
@@ -126,6 +173,10 @@ def _describe(
     known: int,
     waiting_for: int | None,
     complete: bool,
+    seen: int,
+    before: TableOut,
+    tables: dict[int, TableOut],
+    deal_order: list[int],
 ) -> HandResponse:
     names = {s.seat: HUMAN_NAME for s in req.seats if s.personaId is None}
     for s in req.seats:
@@ -141,7 +192,13 @@ def _describe(
             reason = _reason(bots[seat], street, act)
         events.append(
             EventOut(
-                index=i, seat=seat, street=street, kind=act.kind, amount=act.amount, reason=reason
+                index=i,
+                seat=seat,
+                street=street,
+                kind=act.kind,
+                amount=act.amount,
+                reason=reason,
+                after=tables.get(i) if i >= seen else None,
             )
         )
     persona_of = {s.seat: s.personaId for s in req.seats}
@@ -195,6 +252,9 @@ def _describe(
     return HandResponse(
         actions=[ActionIn(kind=a.kind, amount=a.amount) for a in hand.actions],
         events=events,
+        seen=seen,
+        before=before,
+        dealOrder=deal_order,
         street=snap.street,
         board=list(snap.board),
         pot=snap.pot,

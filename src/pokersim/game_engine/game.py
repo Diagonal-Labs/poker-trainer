@@ -8,7 +8,7 @@ the session seed, the hand number and the action index, so a hand can always be 
 from __future__ import annotations
 
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from pokersim.game_engine.rules import Action, HandResult, HandSetup, RulesHand
@@ -59,15 +59,25 @@ def decision_context(hand: RulesHand, seed: int, hand_number: int) -> DecisionCo
 
 
 def run_until_human_turn(
-    hand: RulesHand, seats: Mapping[int, Seat], seed: int, hand_number: int
+    hand: RulesHand,
+    seats: Mapping[int, Seat],
+    seed: int,
+    hand_number: int,
+    observer: Callable[[RulesHand], None] | None = None,
 ) -> StepResult:
-    """Play on until a seat returns no action (a human) or the hand is complete."""
+    """Play on until a seat returns no action (a human) or the hand is complete.
+
+    ``observer`` is called after every action is applied (the web table uses it to record the
+    table after each step, so the page can animate them one by one).
+    """
     for _ in range(MAX_STEPS):
         phase = hand.phase
         if phase == "complete":
             return StepResult(None, True)
         if phase == "runout":
             hand.apply(Action("runout", 1))  # V1 always uses a single runout
+            if observer:
+                observer(hand)
             continue
         ctx = decision_context(hand, seed, hand_number)
         actor = ctx.seat
@@ -75,6 +85,8 @@ def run_until_human_turn(
         if action is None:
             return StepResult(actor, False)
         hand.apply(action)
+        if observer:
+            observer(hand)
     raise RuntimeError("hand did not finish")  # pragma: no cover
 
 

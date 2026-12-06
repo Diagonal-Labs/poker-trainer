@@ -18,10 +18,11 @@ Early build, in slices. See the build order in the design doc.
 | 2 | Game engine: PokerKit wrapper, replayable hands | done |
 | 3 | Preflop bots and simulation check of VPIP and PFR | done |
 | 4 | Postflop decision engine | done |
-| 5 | Playable table: hand endpoint and a bare web page, to play the bots (UAT) | in review |
-| 6 | Fixes and calibration from playing | |
-| 7 | Storage and hand history | |
-| 8 | Tells, habits, full personas, polished UI | |
+| 5 | Playable table: hand endpoint and a bare web page, to play the bots (UAT) | done |
+| 6 | Game-feel UI: dealing, turn-by-turn action, chips and streets animated | in review |
+| 7 | Fixes and calibration from playing | |
+| 8 | Storage and hand history | |
+| 9 | Tells, habits, full personas | |
 
 ## Play the bots
 
@@ -30,7 +31,8 @@ make dev   # then open http://localhost:8000
 ```
 
 You are seat 0 at a six-handed $1/$2 table with 200 chip stacks. Pick the opponents in the side panel. Tick
-"Show why bots acted" to see each bot's reasoning in the hand log.
+"Show why bots acted" to see each bot's reasoning in the hand log. The Speed menu sets the animation pace
+(Instant turns it off); click the table to skip the animation of the current step.
 
 ## Quick start
 

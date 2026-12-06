@@ -105,3 +105,29 @@ def test_the_web_page_is_served() -> None:
     page = TestClient(create_app()).get("/")
     assert page.status_code == 200
     assert "Poker trainer" in page.text
+
+
+def test_each_new_action_carries_the_table_after_it() -> None:
+    client = TestClient(create_app())
+    body = {"seed": 4, "handNumber": 0, "button": 2, "seats": _seats(), "actions": []}
+    view = client.post("/api/hand", json=body).json()
+    assert view["seen"] == 0 and view["dealOrder"] == [3, 4, 5, 0, 1, 2]  # SB first, button last
+    assert all(e["after"] for e in view["events"])
+    assert view["events"][-1]["after"]["pot"] == view["pot"]
+    assert sum(s["bet"] for s in view["before"]["seats"]) == 3  # only the blinds are in
+
+
+def test_the_players_own_action_is_animated_when_the_page_says_what_it_has_seen() -> None:
+    client = TestClient(create_app())
+    body = {"seed": 4, "handNumber": 0, "button": 2, "seats": _seats(), "actions": []}
+    view = client.post("/api/hand", json=body).json()
+    body["actions"] = [*view["actions"], {"kind": "call", "amount": 0}]
+    body["seen"] = len(view["actions"])
+    after = client.post("/api/hand", json=body).json()
+    first = after["events"][len(view["actions"])]
+    assert first["seat"] == view["hero"] and first["after"]
+    assert all(e["after"] is None for e in after["events"][: len(view["actions"])])
+    # without `seen`, the page is taken to have every action sent in the request
+    body.pop("seen")
+    plain = client.post("/api/hand", json=body).json()
+    assert all(e["after"] is None for e in plain["events"][: len(body["actions"])])

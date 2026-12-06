@@ -30,8 +30,22 @@
   .card.red { color:#c0262d; } .card.back { background:repeating-linear-gradient(45deg,#2a4d8f,#2a4d8f 4px,#223f75 4px,#223f75 8px); color:transparent; }
   .card small { font-size:20px; }
   .seat { position:absolute; width:150px; transform:translate(-50%,-50%); text-align:center; }
+  .seat .tag { position:absolute; left:50%; bottom:-11px; transform:translateX(-50%); white-space:nowrap; z-index:3; padding:1px 10px; border-radius:12px;
+    font-size:12px; font-weight:700; background:#1d3a2b; border:1px solid #2f5b43; animation:pop .25s ease-out; }
+  .tag.fold { background:#2a2a2a; color:#aaa; border-color:#444; } .tag.passive { background:#16324f; border-color:#2f5f95; color:#cfe6ff; }
+  .tag.aggro { background:#6b4b00; border-color:var(--gold); color:#ffe9a8; } .tag.win { background:#14532d; border-color:#7be0a0; color:#b8f5cf; }
+  .tag.think { background:#10231a; color:var(--dim); font-weight:500; }
+  .fly { position:absolute; z-index:5; width:28px; height:40px; font-size:0; pointer-events:none; }
+  .deck { position:absolute; left:50%; top:33%; width:34px; height:48px; transform:translate(-50%,-50%); border-radius:6px; border:1px solid #1b2f55;
+    background:repeating-linear-gradient(45deg,#2a4d8f,#2a4d8f 4px,#223f75 4px,#223f75 8px); box-shadow:2px 2px 0 #1b2f55, 4px 4px 0 #14234a; }
+  .card.deal-in { animation:dealin .38s ease-out; } .card.flip { animation:flip .4s ease-out; }
+  @keyframes dealin { from { transform:translateY(-70px) scale(.55) rotateY(90deg); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes flip { from { transform:rotateY(90deg); } to { transform:none; } }
+  @keyframes pop { from { transform:translateX(-50%) scale(.6); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
+  .status { color:var(--dim); } .hint { color:var(--dim); font-size:12px; }
   .plate { background:#0a140f; border:2px solid #24382d; border-radius:12px; padding:6px 8px; }
-  .seat.acting .plate { border-color:var(--gold); box-shadow:0 0 12px #f2c14e88; }
+  .seat.acting .plate { border-color:var(--gold); box-shadow:0 0 14px #f2c14ecc; }
+  .plate { transition:border-color .2s, box-shadow .2s; }
   .seat.folded .plate { opacity:.45; }
   .seat.hero .plate { border-color:#4ea1f2; }
   .name { font-weight:600; font-size:14px; } .meta { color:var(--dim); font-size:12px; }
@@ -64,14 +78,17 @@
   <span class="stat">Your stack <b id="herostack">-</b></span>
   <span class="stat">Session <b id="net">$0</b></span>
   <span style="flex:1"></span>
+  <label class="stat">Speed <select id="speed"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value="0.45">Fast</option><option value="0">Instant</option></select></label>
   <button id="newsession">New session</button>
 </header>
 <main>
   <section>
     <div class="table" id="table">
+      <div class="deck" id="deck"></div>
       <div class="center"><div class="pot" id="pot"></div><div class="board" id="board"></div></div>
     </div>
     <div class="actions" id="actions"></div>
+    <div class="hint" id="hint">Click the table to skip the animation.</div>
     <div class="banner" id="banner" hidden></div>
   </section>
   <aside>
@@ -88,25 +105,33 @@ const $ = (id) => document.getElementById(id);
 const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const START = 200;
 // Seat positions (percent of the table), hero (seat 0) at the bottom, clockwise.
-const POS = [[50, 92], [10, 70], [10, 24], [50, 4], [90, 24], [90, 70]];
-const BETPOS = [[50, 70], [26, 62], [26, 32], [50, 24], [74, 32], [74, 62]];
+const POS = [[50, 92], [10, 70], [10, 24], [50, 9], [90, 24], [90, 70]];
+const BETPOS = [[50, 70], [26, 62], [26, 32], [50, 27], [74, 32], [74, 62]];
+const POTPOS = [50, 46];
+const DECKPOS = [50, 33];
 const DEFAULT_OPPONENTS = ["nit", "dave_station", "lag_regular", "maniac", "solid_regular"];
 
 let personas = [];
-let session = null;   // { seed, handNumber, button, stacks, opponents, startStack, hands }
+let session = null;   // { seed, handNumber, button, stacks, opponents, hands, net }
 let view = null;      // the last response
 let actions = [];     // actions of the current hand
 let reasons = {};     // event index -> why a bot acted
+let display = null;   // what is drawn right now (it lags the server while animating)
 let busy = false;
+let skip = false;
+let factor = 1;       // animation speed: 0 is instant
 
 function save() { try { localStorage.setItem("pokersim", JSON.stringify({ session, actions, reasons })); } catch (e) { /* storage may be unavailable */ } }
 function load() { try { return JSON.parse(localStorage.getItem("pokersim")); } catch (e) { return null; } }
 
-function cardEl(c, small) {
+const sleep = (ms) => (skip || factor === 0 ? Promise.resolve() : new Promise((r) => setTimeout(r, ms * factor)));
+const animated = () => !skip && factor > 0;
+
+function cardEl(c, extra) {
   const d = document.createElement("div");
-  if (!c) { d.className = "card back"; d.textContent = "?"; return d; }
+  if (!c) { d.className = "card back" + (extra || ""); d.textContent = "?"; return d; }
   const rank = c[0] === "T" ? "10" : c[0];
-  d.className = "card" + (c[1] === "h" || c[1] === "d" ? " red" : "");
+  d.className = "card" + (c[1] === "h" || c[1] === "d" ? " red" : "") + (extra || "");
   d.innerHTML = rank + "<small>" + SUITS[c[1]] + "</small>";
   return d;
 }
@@ -125,80 +150,261 @@ function newSession() {
   const opp = [...document.querySelectorAll("#setup select")].map((s) => s.value);
   session = { seed: Math.floor(Math.random() * 1e9), handNumber: 0, button: 5, hands: 0, net: 0,
     stacks: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, START])), opponents: opp.length === 5 ? opp : DEFAULT_OPPONENTS };
+  display = null;
   startHand();
 }
 
-async function startHand() { actions = []; reasons = {}; await step(null); }
+async function startHand() { actions = []; reasons = {}; $("banner").hidden = true; await step(null); }
 
 async function step(action) {
   if (busy) return;
-  busy = true; renderActions();
+  busy = true; $("banner").hidden = true; renderActions();
   try {
+    const seen = actions.length;
     const next = action ? [...actions, action] : actions;
-    view = await api("/api/hand", { seed: session.seed, handNumber: session.handNumber, button: session.button, seats: seatsPayload(), actions: next });
-    actions = view.actions;
-    for (const e of view.events) if (e.reason) reasons[e.index] = e.reason;
-    save();
+    const v = await api("/api/hand", { seed: session.seed, handNumber: session.handNumber, button: session.button, seats: seatsPayload(), actions: next, seen });
+    actions = v.actions;
+    for (const e of v.events) if (e.reason) reasons[e.index] = e.reason;
+    view = v; save();
+    await present(v);
   } catch (e) {
     $("banner").hidden = false; $("banner").textContent = "Error: " + e.message;
   }
-  busy = false; render();
+  busy = false; renderActions();
 }
 
 function nextHand() {
   const n = view.next;
-  session.net = (session.net || 0) + view.result.payoffs[view.hero];
+  session.net += view.result.payoffs[view.hero];
   session.stacks = n.stacks; session.button = n.button; session.handNumber = n.handNumber; session.hands += 1;
   startHand();
 }
 
-function describe(e) {
-  const who = view.seats.find((s) => s.seat === e.seat).name;
-  const k = e.kind;
-  if (k === "fold") return who + " folds";
-  if (k === "check") return who + " checks";
-  if (k === "call") return who + " calls";
-  if (k === "bet") return who + " bets $" + e.amount;
-  if (k === "raise") return who + " raises to $" + e.amount;
-  if (k === "show") return who + " shows";
-  if (k === "muck") return who + " mucks";
-  return null;
+// ---- display state ------------------------------------------------------------------------
+
+function statics() { const m = {}; for (const s of view.seats) m[s.seat] = s; return m; }
+
+function newDisplay(v, dealt) {
+  const d = { key: session.seed + ":" + session.handNumber, board: [], pot: 0, acting: null, thinking: false, shown: 0, done: false, status: "", newCard: -1, flipped: dealt === 2, seats: {} };
+  for (const s of v.before.seats) d.seats[s.seat] = { stack: s.stack, bet: s.bet, inHand: s.inHand, allIn: s.allIn, dealt, faceUp: dealt === 2 && s.seat === v.hero, label: null };
+  return d;
 }
 
-function render() {
-  const t = $("table");
-  t.querySelectorAll(".seat,.bet").forEach((n) => n.remove());
-  $("pot").textContent = view.pot ? "Pot $" + view.pot : "";
-  const board = $("board"); board.innerHTML = "";
-  view.board.forEach((c) => board.appendChild(cardEl(c)));
-  for (const s of view.seats) {
-    const spot = POS[s.seat];
-    const el = document.createElement("div");
-    el.className = "seat" + (s.seat === view.hero ? " hero" : "") + (s.inHand ? "" : " folded") + (view.waitingFor === s.seat ? " acting" : "");
-    el.style.left = spot[0] + "%"; el.style.top = spot[1] + "%";
-    const hole = document.createElement("div"); hole.className = "hole";
-    if (s.cards) s.cards.forEach((c) => hole.appendChild(cardEl(c)));
-    else if (s.inHand) { hole.appendChild(cardEl(null)); hole.appendChild(cardEl(null)); }
-    const plate = document.createElement("div"); plate.className = "plate";
-    plate.innerHTML = '<div class="name">' + s.name + (s.isButton ? '<span class="dealer">D</span>' : "") + '</div><div class="meta">' + s.position + '</div><div class="stack">$' + s.stack + (s.allIn ? " all-in" : "") + "</div>";
-    el.appendChild(hole); el.appendChild(plate); t.appendChild(el);
-    if (s.bet > 0) {
-      const b = document.createElement("div"); b.className = "bet"; b.textContent = "$" + s.bet;
-      b.style.left = BETPOS[s.seat][0] + "%"; b.style.top = BETPOS[s.seat][1] + "%"; t.appendChild(b);
+function syncTable(t) {
+  display.pot = t.pot;
+  for (const s of t.seats) Object.assign(display.seats[s.seat], { stack: s.stack, bet: s.bet, inHand: s.inHand, allIn: s.allIn });
+}
+
+function labelFor(e, prev, t) {
+  const spent = prev.stack - t.seats.find((x) => x.seat === e.seat).stack;
+  const allIn = t.seats.find((x) => x.seat === e.seat).allIn ? " (all-in)" : "";
+  switch (e.kind) {
+    case "fold": return { text: "Folds", cls: "fold" };
+    case "check": return { text: "Checks", cls: "passive" };
+    case "call": return { text: "Calls $" + spent + allIn, cls: "passive" };
+    case "bet": return { text: "Bets $" + e.amount + allIn, cls: "aggro" };
+    case "raise": return { text: "Raises to $" + e.amount + allIn, cls: "aggro" };
+    case "show": return { text: "Shows", cls: "passive" };
+    case "muck": return { text: "Mucks", cls: "fold" };
+    default: return null;
+  }
+}
+
+// ---- the animated flow of a response --------------------------------------------------------
+
+async function present(v) {
+  skip = false;
+  const key = session.seed + ":" + session.handNumber;
+  const fresh = v.seen === 0;
+  if (!display || display.key !== key) display = newDisplay(v, fresh ? 0 : 2);
+  display.done = false;
+  const info = statics();
+  syncTable(v.before);
+  if (fresh) { display.board = []; display.pot = v.before.pot; }
+  else if (display.board.length === 0) display.board = [...v.before.board];
+  display.shown = v.seen;
+  render();
+
+  if (fresh) await deal(v);
+
+  for (const e of v.events.filter((x) => x.index >= v.seen)) {
+    await playEvent(v, e, info);
+  }
+  display.acting = null; display.status = "";
+  if (v.complete) await finish(v, info);
+  else if (v.waitingFor === v.hero) { display.acting = v.hero; }
+  display.shown = v.events.length;
+  render();
+}
+
+async function deal(v) {
+  display.status = "Dealing...";
+  render(); await sleep(450);
+  for (let round = 0; round < 2; round++) {
+    for (const seat of v.dealOrder) {
+      if (!display.seats[seat]) continue;
+      await fly(seat, round);
+      display.seats[seat].dealt = round + 1;
+      render();
     }
   }
-  const me = view.seats.find((s) => s.seat === view.hero);
-  $("herostack").textContent = "$" + me.stack;
-  $("hands").textContent = session.hands + (view.complete ? 1 : 0);
-  const net = (session.net || 0) + (view.complete ? view.result.payoffs[view.hero] : 0);
+  display.seats[v.hero].faceUp = true; render(); display.flipped = true; await sleep(350);
+}
+
+function fly(seat, idx) {
+  return new Promise((resolve) => {
+    if (!animated()) return resolve();
+    const table = $("table"), tr = table.getBoundingClientRect();
+    const hole = table.querySelector('.seat[data-seat="' + seat + '"] .hole');
+    if (!hole) return resolve();
+    const hr = hole.getBoundingClientRect();
+    const el = cardEl(null, " fly"); el.textContent = "";
+    el.style.left = DECKPOS[0] + "%"; el.style.top = DECKPOS[1] + "%";
+    table.appendChild(el);
+    const dx = hr.left + hr.width / 2 + (idx ? 16 : -16) - (tr.left + tr.width * DECKPOS[0] / 100);
+    const dy = hr.top + hr.height / 2 - (tr.top + tr.height * DECKPOS[1] / 100);
+    const spin = (seat * 37 + idx * 90) % 40 - 20;
+    const a = el.animate([
+      { transform: "translate(-50%,-50%) rotate(0deg) scale(1.3)" },
+      { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) rotate(" + spin + "deg) scale(.8)" },
+    ], { duration: 240 * factor, easing: "ease-out" });
+    const done = () => { el.remove(); resolve(); };
+    a.onfinish = done; a.oncancel = done;
+  });
+}
+
+async function playEvent(v, e, info) {
+  const real = e.kind !== "runout";
+  const seat = display.seats[e.seat];
+  const t = e.after;
+  if (real) {
+    display.acting = e.seat;
+    display.thinking = e.seat !== v.hero && "show muck".indexOf(e.kind) < 0;
+    display.status = info[e.seat].name + (display.thinking ? " is thinking..." : "");
+    render();
+    if (display.thinking) await sleep(650);
+  }
+  display.thinking = false;
+  const prev = { ...seat };
+  const anyBets = Object.values(display.seats).some((x) => x.bet > 0);
+  const sweep = anyBets && t.seats.every((x) => x.bet === 0) && e.kind !== "fold";
+  const label = real ? labelFor(e, prev, t) : null;
+  if (sweep) {
+    // keep this action's chips on the felt for a moment, then sweep them to the pot
+    for (const s of t.seats) {
+      const d = display.seats[s.seat];
+      const wasBet = d.bet;
+      Object.assign(d, { stack: s.stack, inHand: s.inHand, allIn: s.allIn });
+      if (s.seat === e.seat && (e.kind === "call" || e.kind === "bet" || e.kind === "raise")) d.bet = wasBet + (prev.stack - s.stack);
+    }
+    display.pot = t.pot;
+  } else { syncTable(t); }
+  if (label) seat.label = { ...label, fresh: true };
+  display.status = label ? info[e.seat].name + ": " + label.text.toLowerCase() : "";
+  if (e.kind === "show" || e.kind === "muck") seat.faceUp = e.kind === "show";
+  display.shown = e.index + 1;
+  render();
+  await sleep(real ? 520 : 200);
+  if (sweep) await sweepBets(t);
+  if (t.board.length > display.board.length) {
+    display.status = t.street.toUpperCase();
+    while (display.board.length < t.board.length) {
+      display.board.push(t.board[display.board.length]);
+      display.newCard = display.board.length - 1;
+      render(); await sleep(380);
+      display.newCard = -1;
+    }
+    await sleep(250);
+  }
+}
+
+async function sweepBets(t) {
+  const els = [...$("table").querySelectorAll(".bet")];
+  if (animated()) {
+    await Promise.all(els.map((el) => new Promise((resolve) => {
+      const a = el.animate([{ left: el.style.left, top: el.style.top, opacity: 1 }, { left: POTPOS[0] + "%", top: POTPOS[1] + "%", opacity: 0.3 }], { duration: 360 * factor, easing: "ease-in" });
+      a.onfinish = resolve; a.oncancel = resolve;
+    })));
+  }
+  for (const s of t.seats) { const d = display.seats[s.seat]; d.bet = 0; d.label = null; }
+  render();
+}
+
+async function finish(v, info) {
+  // reveal any cards that were shown at showdown, then pay the winners
+  for (const s of v.seats) if (s.cards && s.seat !== v.hero && display.seats[s.seat].inHand) { display.seats[s.seat].faceUp = true; }
+  for (const [seat, d] of Object.entries(display.seats)) { d.bet = 0; if (v.result.finalStacks[seat] !== undefined) d.stack = v.result.finalStacks[seat]; }
+  display.pot = 0;
+  for (const [seat, net] of Object.entries(v.result.payoffs)) {
+    const d = display.seats[seat];
+    if (net > 0) d.label = { text: "+$" + net, cls: "win", fresh: true };
+    else if (d.label && d.label.cls !== "fold") d.label = null;
+  }
+  display.done = true;
+  render(); renderBanner();
+  await sleep(400);
+}
+
+// ---- drawing ------------------------------------------------------------------------------
+
+function render() {
+  if (!view || !display) return;
+  const t = $("table");
+  t.querySelectorAll(".seat,.bet").forEach((n) => n.remove());
+  $("pot").textContent = display.pot ? "Pot $" + display.pot : "";
+  const board = $("board"); board.innerHTML = "";
+  display.board.forEach((c, i) => board.appendChild(cardEl(c, animated() && i === display.newCard ? " deal-in" : "")));
+  const info = statics();
+  for (const seatNo of Object.keys(display.seats)) {
+    const i = Number(seatNo), d = display.seats[i], s = info[i], spot = POS[i];
+    const el = document.createElement("div");
+    el.dataset.seat = i;
+    el.className = "seat" + (i === view.hero ? " hero" : "") + (d.inHand ? "" : " folded") + (display.acting === i ? " acting" : "");
+    el.style.left = spot[0] + "%"; el.style.top = spot[1] + "%";
+    const hole = document.createElement("div"); hole.className = "hole";
+    if (d.inHand || d.faceUp) {
+      for (let k = 0; k < d.dealt; k++) {
+        const card = d.faceUp && s.cards ? s.cards[k] : null;
+        hole.appendChild(cardEl(card, i === view.hero && d.faceUp && !display.flipped ? " flip" : ""));
+      }
+    }
+    const plate = document.createElement("div"); plate.className = "plate";
+    plate.innerHTML = '<div class="name">' + s.name + (s.isButton ? '<span class="dealer">D</span>' : "") + '</div><div class="meta">' + s.position + '</div><div class="stack">$' + d.stack + (d.allIn ? " all-in" : "") + "</div>";
+    el.appendChild(hole); el.appendChild(plate);
+    if (display.acting === i && display.thinking) { const th = document.createElement("div"); th.className = "tag think"; th.textContent = "thinking..."; el.appendChild(th); }
+    else if (d.label) { const tg = document.createElement("div"); tg.className = "tag " + d.label.cls; tg.textContent = d.label.text; if (!d.label.fresh) tg.style.animation = "none"; d.label.fresh = false; el.appendChild(tg); }
+    t.appendChild(el);
+    if (d.bet > 0) {
+      const b = document.createElement("div"); b.className = "bet"; b.textContent = "$" + d.bet;
+      b.style.left = BETPOS[i][0] + "%"; b.style.top = BETPOS[i][1] + "%"; t.appendChild(b);
+    }
+  }
+  $("herostack").textContent = "$" + display.seats[view.hero].stack;
+  const net = session.net + (display.done ? view.result.payoffs[view.hero] : 0);
   $("net").textContent = (net >= 0 ? "+$" : "-$") + Math.abs(net);
-  renderLog(); renderActions(); renderBanner();
+  $("hands").textContent = session.hands + (display.done ? 1 : 0);
+  renderLog();
+  if (!busy || display.status) renderActions();
+}
+
+function describe(e) {
+  const who = statics()[e.seat].name;
+  switch (e.kind) {
+    case "fold": return who + " folds";
+    case "check": return who + " checks";
+    case "call": return who + " calls";
+    case "bet": return who + " bets $" + e.amount;
+    case "raise": return who + " raises to $" + e.amount;
+    case "show": return who + " shows";
+    case "muck": return who + " mucks";
+    default: return null;
+  }
 }
 
 function renderLog() {
   const log = $("log"); log.innerHTML = "";
   let street = null;
-  for (const e of view.events) {
+  for (const e of view.events.slice(0, display.shown)) {
     const text = describe(e); if (!text) continue;
     if (e.street !== street) { street = e.street; const h = document.createElement("div"); h.className = "street"; h.textContent = street.toUpperCase(); log.appendChild(h); }
     const d = document.createElement("div"); d.textContent = text;
@@ -210,7 +416,6 @@ function renderLog() {
 
 function renderBanner() {
   const b = $("banner");
-  if (!view.complete) { if (!b.textContent.startsWith("Error")) b.hidden = true; return; }
   const net = view.result.payoffs[view.hero];
   const lines = view.seats.filter((s) => s.cards && s.seat !== view.hero).map((s) => s.name + " showed " + s.cards.join(" "));
   b.hidden = false;
@@ -220,9 +425,11 @@ function renderBanner() {
 function renderActions() {
   const box = $("actions"); box.innerHTML = "";
   if (!view) return;
+  const animating = busy;
+  if (animating) { const s = document.createElement("span"); s.className = "status"; s.textContent = (display && display.status) || "..."; box.appendChild(s); return; }
   if (view.complete) { const b = document.createElement("button"); b.className = "primary"; b.textContent = "Next hand"; b.onclick = nextHand; box.appendChild(b); return; }
   const lg = view.legal;
-  if (!lg || busy) { box.textContent = busy ? "..." : ""; return; }
+  if (!lg) return;
   const add = (label, cls, fn) => { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; box.appendChild(b); return b; };
   const send = (kind, amount) => step({ kind, amount: amount || 0 });
   if (lg.kinds.includes("show")) { add("Show", "primary", () => send("show")); if (lg.kinds.includes("muck")) add("Muck", "", () => send("muck")); return; }
@@ -239,11 +446,10 @@ function renderActions() {
     const go = document.createElement("button"); go.className = "primary";
     go.onclick = () => send(raiseKind, clamp(Number(num.value)));
     range.oninput = () => set(Number(range.value)); num.oninput = () => set(Number(num.value));
-    const me = view.seats.find((s) => s.seat === view.hero);
-    const topBet = Math.max(...view.seats.map((s) => s.bet));
+    const topBet = Math.max(...Object.values(display.seats).map((s) => s.bet));
     const preset = (label, v) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => set(v); wrap.appendChild(b); };
     wrap.appendChild(range); wrap.appendChild(num);
-    const potAfterCall = view.pot + lg.callAmount;
+    const potAfterCall = display.pot + lg.callAmount;
     preset("1/3", topBet + potAfterCall / 3); preset("2/3", topBet + potAfterCall * 2 / 3);
     preset("Pot", topBet + potAfterCall); preset("All-in", lg.maxRaiseTo);
     wrap.appendChild(go); set(lg.minRaiseTo); box.appendChild(wrap);
@@ -262,12 +468,15 @@ function renderSetup() {
 }
 
 $("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset.")) newSession(); };
-$("reasons").onchange = () => view && renderLog();
+$("reasons").onchange = () => view && display && renderLog();
+$("table").addEventListener("click", () => { skip = true; });
+$("speed").onchange = () => { factor = Number($("speed").value); try { localStorage.setItem("pokersim-speed", $("speed").value); } catch (e) { /* ignore */ } };
 
 (async function init() {
+  try { const sp = localStorage.getItem("pokersim-speed"); if (sp !== null) { $("speed").value = sp; factor = Number(sp); } } catch (e) { /* ignore */ }
   personas = await api("/api/personas");
   const saved = load();
-  if (saved && saved.session) {
+  if (saved && saved.session && saved.session.net !== undefined) {
     session = saved.session; actions = saved.actions || []; reasons = saved.reasons || {};
     renderSetup();
     await step(null);
