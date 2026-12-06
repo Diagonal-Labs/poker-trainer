@@ -317,7 +317,9 @@ function labelFor(e, prev, t) {
 async function present(v) {
   skip = false;
   const key = session.seed + ":" + session.handNumber;
-  const fresh = v.seen === 0;
+  // A hand is new only when nothing is drawn for it yet. "seen === 0" alone is not enough: when the
+  // hero acts first (UTG) no action has happened yet, so their own action is also sent with seen 0.
+  const fresh = v.seen === 0 && (!display || display.key !== key);
   if (!display || display.key !== key) display = newDisplay(v, fresh ? 0 : 2);
   display.done = false;
   const info = statics();
