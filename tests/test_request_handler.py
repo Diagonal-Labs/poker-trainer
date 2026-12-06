@@ -105,6 +105,7 @@ def test_the_web_page_is_served() -> None:
     page = TestClient(create_app()).get("/")
     assert page.status_code == 200
     assert "Poker trainer" in page.text
+    assert page.headers["cache-control"] == "no-cache"
 
 
 def test_each_new_action_carries_the_table_after_it() -> None:
