@@ -239,3 +239,10 @@ From playing and feedback on the table. Decided on my own. Review.
 The page was served without cache headers, so a browser could keep showing the old `index.html`
 (old Opponents panel, styles as seat labels) while the server already ran new code and data.
 `/` now sends `Cache-Control: no-cache`, so the browser checks for a new copy on every load.
+
+## Fix: the deal replayed after the human acted first
+
+The page treated any response with `seen === 0` as a new hand. When the human is first to act (UTG),
+no action exists yet, so their own action is also sent with `seen` 0 and the cards were dealt again.
+A hand is now new only when nothing is drawn for it yet (`display` missing or from another hand).
+`tools/check_no_redeal.py` reproduces it in a browser (needs Playwright; not part of `make check`).
