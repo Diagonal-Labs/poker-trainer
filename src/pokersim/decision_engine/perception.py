@@ -57,7 +57,7 @@ def _read_category(reading: HandReading, profile: Profile) -> tuple[str, float]:
 def perceive(
     state: DecisionState, profile: Profile, tuning: Tuning, model: EquityModel, rng: random.Random
 ) -> Perception:
-    to_pot = state.to_call / max(state.pot - state.to_call, 1)
+    to_pot = state.to_call / max(state.pot, 1)  # scores are in units of the pot including the bet
     cost = _perceived_cost(state, profile, tuning, to_pot)
     n_opp = len(state.opponents)
     reading = read_hand(state.hole, state.board)
@@ -81,7 +81,11 @@ def perceive(
                 shift += strength
                 applied["scary_board"] = strength
             if profile.money == 2 and state.bet_ratio >= tuning.money["bigBetRatio"]:
-                strength = profile.flags.get("big_bet", 0.0)
+                # a bigger bet scares more, up to bigBetMaxScale times the flag's base strength
+                scale = min(
+                    state.bet_ratio / tuning.money["bigBetRatio"], tuning.money["bigBetMaxScale"]
+                )
+                strength = profile.flags.get("big_bet", 0.0) * scale
                 shift += strength
                 applied["big_bet"] = strength
             equity = _table_equity(table, place - shift) if shift else table[category]
@@ -106,7 +110,10 @@ def _perceived_cost(
         return 0.0
     index = profile.money
     weight = tuning.money["dollarWeight"][index]
-    feel = state.to_call / (tuning.money["dollarReferenceBB"] * state.big_blind)
+    feel = min(
+        state.to_call / (tuning.money["dollarReferenceBB"] * state.big_blind),
+        tuning.money["dollarFeelCap"],  # a huge amount feels scary, but not infinitely so
+    )
     cost = (1 - weight) * true_ratio + weight * feel
     sunk = tuning.money["sunkCost"][index] * state.invested / max(state.pot, 1)
     return max(cost - sunk, 0.0)

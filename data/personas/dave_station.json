@@ -35,7 +35,7 @@
   ]
  },
  "biases": {
-  "stickiness": 0.7,
+  "stickiness": 1.0,
   "aggression": -0.5
  }
 }

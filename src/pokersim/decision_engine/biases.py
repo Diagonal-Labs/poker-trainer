@@ -32,9 +32,11 @@ def apply_biases(
         if c.is_aggressive:
             delta += scale.get("aggression", 0.0) * profile.aggression
         elif c.kind in ("check", "call"):
-            delta -= 0.5 * scale.get("aggression", 0.0) * profile.aggression
+            delta -= 0.25 * scale.get("aggression", 0.0) * profile.aggression
         if c.kind == "call":
-            pull = min(state.bet_ratio + 0.25, 1.0)
+            # the pull to call grows with the bet up to a pot, then fades: even a station thinks
+            # twice about a shove
+            pull = min(state.bet_ratio + 0.25, 1.0) / (1 + 0.1 * max(state.bet_ratio - 1, 0))
             delta += scale.get("stickiness", 0.0) * profile.stickiness * pull
         if c.kind in ("call", "bet", "raise") and state.stack > 0:
             added = (c.amount - state.my_bet) if c.is_aggressive else state.to_call

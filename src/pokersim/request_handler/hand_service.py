@@ -221,6 +221,9 @@ def _describe(
                 allIn=s.all_in,
                 isButton=s.seat == snap.button,
                 cards=cards,
+                peek=list(hand.hole_cards(s.seat))
+                if s.seat in req.peek and s.seat != hero
+                else None,
             )
         )
     legal = hand.legal() if waiting_for == hero else None

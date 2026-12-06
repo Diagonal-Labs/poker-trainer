@@ -129,3 +129,70 @@ def test_postflop_decision_is_deterministic_for_a_seed() -> None:
     second = decide_postflop(_flop_context(), bot.profile, bot.tuning, bot.model)
     assert first[0] == second[0]
     assert first[1].probabilities == second[1].probabilities
+
+
+# --- facing big bets (the "everyone folds to an all-in" fix) --------------------------------
+
+
+class _Shover:
+    """Calls preflop, then shoves the first time it can bet on the flop."""
+
+    def act(self, ctx):  # type: ignore[no-untyped-def]
+        from pokersim.game_engine.rules import Action
+
+        kinds = ctx.legal.kinds
+        if "show" in kinds:
+            return Action("show")
+        if ctx.snapshot.street == "flop" and ("bet" in kinds or "raise" in kinds):
+            return Action("bet" if "bet" in kinds else "raise", ctx.legal.max_raise_to)
+        return Action("check" if "check" in kinds else "call")
+
+
+def _shove_call_rate(persona_id: str, hands: int = 150) -> tuple[float, int]:
+    from pokersim.game_engine.game import run_until_human_turn, start_hand
+    from pokersim.game_engine.rules import HandSetup, SeatEntry
+
+    calls = total = 0
+    for n in range(hands):
+        bots = build_bots(LIB, [persona_id] * 5, None)
+        seats = {0: _Shover(), **{i + 1: b for i, b in enumerate(bots)}}
+        setup = HandSetup(tuple(SeatEntry(i, 200) for i in range(6)), button=n % 6)
+        hand = start_hand(setup, 5, n)
+        run_until_human_turn(hand, seats, 5, n)
+        for bot in bots:
+            for r in bot.postflop_records:
+                if r.street == "flop" and r.state.to_call >= 50:
+                    total += 1
+                    calls += r.action.kind == "call"
+    return calls / max(total, 1), total
+
+
+@pytest.mark.parametrize("persona_id", sorted(BOTS))
+def test_every_persona_sometimes_calls_a_flop_shove_but_not_always(persona_id: str) -> None:
+    rate, total = _shove_call_rate(persona_id)
+    assert total > 100
+    assert 0.03 < rate < 0.7
+
+
+def test_a_nit_calls_a_shove_less_than_a_station() -> None:
+    assert _shove_call_rate("nit")[0] < _shove_call_rate("dave_station")[0]
+
+
+def test_perceived_price_is_a_share_of_the_pot_including_the_bet() -> None:
+    from pokersim.game_engine.game import run_until_human_turn, start_hand
+    from pokersim.game_engine.rules import HandSetup, SeatEntry
+
+    # solid_regular is Level 3 (money dial 3), so its price has no dollar-feel term
+    seen = []
+    for n in range(60):
+        bots = build_bots(LIB, ["solid_regular"] * 5, None)
+        seats = {0: _Shover(), **{i + 1: b for i, b in enumerate(bots)}}
+        setup = HandSetup(tuple(SeatEntry(i, 200) for i in range(6)), button=n % 6)
+        hand = start_hand(setup, 5, n)
+        run_until_human_turn(hand, seats, 5, n)
+        seen += [r for b in bots for r in b.postflop_records if r.state.to_call >= 50]
+    assert seen
+    for r in seen:
+        s = r.state
+        assert r.perception.call_cost == pytest.approx(s.to_call / s.pot)
+        assert r.perception.call_cost <= 1.0

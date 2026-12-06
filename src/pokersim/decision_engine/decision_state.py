@@ -20,6 +20,10 @@ _BLIND_RANGE = 65
 _BET_NARROWS = 0.8  # a postflop bet or raise keeps this share of the range
 _CALL_NARROWS = 0.9
 _BET_FLOOR = 30  # a bettor's range always includes some bluffs and thin value
+# The bet being faced narrows the bettor's range further the bigger it is (bet as a share of the
+# pot before it): people rarely shove without something. (up to this ratio, keep this share)
+_SIZE_NARROW = ((0.4, 1.0), (0.8, 0.85), (1.5, 0.7), (3.0, 0.5), (float("inf"), 0.35))
+_SIZE_FLOOR = 6  # percent; even a shove can be a bluff
 
 
 @dataclass(frozen=True)
@@ -93,14 +97,20 @@ def build_state(ctx: DecisionContext) -> DecisionState:
     snap = ctx.snapshot
     me = next(s for s in snap.seats if s.seat == ctx.seat)
     ranges, raiser = opponent_ranges(ctx)
+    to_call = ctx.legal.call_amount
+    pot_before = snap.pot - to_call
+    bet_ratio = to_call / pot_before if to_call > 0 and pot_before > 0 else 0.0
+    top_bet = max((s.bet for s in snap.seats if s.seat != ctx.seat), default=0)
+    if to_call > 0 and snap.street != "preflop":
+        keep = next(k for limit, k in _SIZE_NARROW if bet_ratio <= limit)
+        for s in snap.seats:
+            if s.seat != ctx.seat and s.bet == top_bet and s.in_hand:
+                ranges[s.seat] = nearest_bucket(max(ranges[s.seat] * keep, _SIZE_FLOOR))
     opponents = tuple(
         Opponent(s.seat, s.position, s.stack, s.all_in, ranges[s.seat])
         for s in snap.seats
         if s.in_hand and s.seat != ctx.seat
     )
-    to_call = ctx.legal.call_amount
-    pot_before = snap.pot - to_call
-    bet_ratio = to_call / pot_before if to_call > 0 and pot_before > 0 else 0.0
     covering = max((o.stack for o in opponents if not o.all_in), default=0)
     effective = min(me.stack, covering) if covering else me.stack
     return DecisionState(

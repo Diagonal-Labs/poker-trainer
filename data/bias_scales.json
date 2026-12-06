@@ -5,10 +5,10 @@
   "potUnits": 0.15
  },
  "aggression": {
-  "potUnits": 0.08
+  "potUnits": 0.12
  },
  "stickiness": {
-  "potUnits": 0.6
+  "potUnits": 0.35
  },
  "riskAversion": {
   "potUnits": 0.3
