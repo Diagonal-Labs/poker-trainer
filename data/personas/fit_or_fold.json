@@ -36,6 +36,11 @@
  },
  "biases": {
   "riskAversion": 0.5,
-  "aggression": -0.2
+  "aggression": -0.2,
+  "stickiness": -0.4
+ },
+ "tempo": {
+  "minSeconds": 0.8,
+  "maxSeconds": 2.0
  }
 }

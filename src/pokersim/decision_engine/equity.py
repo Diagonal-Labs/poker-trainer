@@ -35,6 +35,11 @@ class EquityModel:
         self._buckets: dict[int, list[tuple[str, str]]] = {}
         self._cache: dict[tuple[object, ...], float] = {}
 
+    @property
+    def ranking(self) -> list[str]:
+        """The 169 hand classes, strongest first."""
+        return self._ranking
+
     def bucket_combos(self, percent: int) -> list[tuple[str, str]]:
         cached = self._buckets.get(percent)
         if cached is not None:

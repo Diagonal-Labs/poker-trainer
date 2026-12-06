@@ -14,7 +14,7 @@ from pokersim.decision_engine.bot_factory import make_bot
 from pokersim.decision_engine.bot_seat import BotSeat
 from pokersim.decision_engine.equity import EquityModel
 from pokersim.decision_engine.presets import Tuning
-from pokersim.game_engine.game import next_button, run_until_human_turn, start_hand
+from pokersim.game_engine.game import derive_rng, next_button, run_until_human_turn, start_hand
 from pokersim.game_engine.rules import Action, HandSetup, IllegalAction, RulesHand, SeatEntry
 from pokersim.game_engine.seats import HumanSeat, Seat
 from pokersim.request_handler.models import (
@@ -75,20 +75,30 @@ def personas(data_dir: Path) -> list[dict[str, object]]:
     return out
 
 
-def _reason(bot: BotSeat, street: str, action: Action) -> str | None:
+def _reason(bot: BotSeat, street: str, action: Action) -> tuple[str, float] | None:
+    """Why the bot acted, and how close the decision was (0 obvious, up to 1 a coin flip)."""
     if street == "preflop" and bot.records:
         r = bot.records.pop(0)
         odds = " ".join(f"{a} {p:.0%}" for a, p in r.probabilities.items() if p > 0)
+        close = 1 - max(r.probabilities.values(), default=0.5)
         if not r.chart_used:
-            return f"{r.hand} {r.spot.spot}: forgot the chart, so {action.kind}"
-        return f"{r.hand} {r.spot.spot}, chart rule {r.rule_index}: {odds}"
+            return f"{r.hand} {r.spot.spot}: forgot the chart: {odds}", close
+        return f"{r.hand} {r.spot.spot}, chart rule {r.rule_index}: {odds}", close
     if street != "preflop" and bot.postflop_records:
         q = bot.postflop_records.pop(0)
         top = sorted(q.probabilities.items(), key=lambda kv: -kv[1])[:3]
         odds = " ".join(f"{a} {p:.0%}" for a, p in top)
         flags = f" [{','.join(q.perception.flags)}]" if q.perception.flags else ""
-        return f"sees {q.perception.category}, equity {q.perception.equity:.2f}{flags}: {odds}"
+        text = f"sees {q.perception.category}, equity {q.perception.equity:.2f}{flags}: {odds}"
+        return text, 1 - max(q.probabilities.values(), default=0.5)
     return None
+
+
+def _think_ms(bot: BotSeat, closeness: float, rng_value: float) -> int:
+    """Pause before a bot acts: its tempo, longer when the decision was close, with some jitter."""
+    lo, hi = bot.persona.tempo.minSeconds, bot.persona.tempo.maxSeconds
+    share = min(1.0, 0.7 * (closeness / 0.5) + 0.3 * rng_value)
+    return round(1000 * (lo + (hi - lo) * share))
 
 
 def _setup(req: HandRequest) -> HandSetup:
@@ -187,9 +197,13 @@ def _describe(
     shown = result.shown if result else {}
     events: list[EventOut] = []
     for i, ((seat, act), street) in enumerate(zip(hand.history, hand.history_streets, strict=True)):
-        reason = None
+        reason = think = None
         if i >= known and seat in bots and act.kind in ("fold", "check", "call", "bet", "raise"):
-            reason = _reason(bots[seat], street, act)
+            why = _reason(bots[seat], street, act)
+            if why:
+                reason = why[0]
+                jitter = derive_rng(req.seed, req.handNumber, "think", i).random()
+                think = _think_ms(bots[seat], why[1], jitter)
         events.append(
             EventOut(
                 index=i,
@@ -198,6 +212,7 @@ def _describe(
                 kind=act.kind,
                 amount=act.amount,
                 reason=reason,
+                thinkMs=think,
                 after=tables.get(i) if i >= seen else None,
             )
         )

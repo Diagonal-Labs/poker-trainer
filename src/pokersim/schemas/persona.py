@@ -99,6 +99,20 @@ class Selector(_Strict):
     sizeTemperature: float | None = Field(default=None, ge=0.02, le=0.25)
 
 
+class Tempo(_Strict):
+    """How long the bot seems to think before acting (the web table pause), in seconds. The pause
+    runs from minSeconds for an obvious decision up to maxSeconds for a close one."""
+
+    minSeconds: float = Field(default=0.5, ge=0.0, le=10.0)
+    maxSeconds: float = Field(default=1.4, ge=0.0, le=10.0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Tempo:
+        if self.minSeconds > self.maxSeconds:
+            raise ValueError("tempo minSeconds must not exceed maxSeconds")
+        return self
+
+
 class Persona(_Strict):
     schemaVersion: int = 1
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -110,6 +124,7 @@ class Persona(_Strict):
     preflop: PreflopSettings
     biases: Biases = Biases()
     selector: Selector = Selector()
+    tempo: Tempo = Tempo()
     targetStats: dict[str, tuple[float, float]] = {}  # stat -> [min, max] percent, for calibration
 
     def chart_adherence(self) -> float:

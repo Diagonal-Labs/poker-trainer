@@ -73,8 +73,53 @@ def _as_action(chosen: str, info: SpotInfo, ctx: DecisionContext) -> Action:
     return _safe(ctx)
 
 
+def _forgot_chart(
+    ctx: DecisionContext,
+    info: SpotInfo,
+    rule_index: int,
+    hand: str,
+    profile: Profile,
+    tuning: Tuning,
+    model: EquityModel,
+) -> tuple[Action, DecisionRecord]:
+    """A bot that forgot its chart decides like it does postflop: it reads the hand, prices the
+    bet and picks fold, call or raise (at the size its chart would use)."""
+    rng = ctx.rng
+    state = build_state(ctx)
+    perception = perceive(state, profile, tuning, model, rng)
+    raise_to = preflop_raise_to(info, ctx)
+    can_raise = "raise" in ctx.legal.kinds or "bet" in ctx.legal.kinds
+    options = [SizeOption("raise_chart", raise_to)] if can_raise else []
+    baseline = baseline_scores(state, perception, tuning, options)
+    final = apply_biases(baseline, state, perception, profile, tuning)
+    picked, probabilities = choose(final, profile.temperature, profile.size_temperature, rng)
+    if picked.id == "raise_chart":
+        kind = "raise" if "raise" in ctx.legal.kinds else "bet"
+        action = Action(kind, raise_to)
+    else:
+        action = Action(picked.kind)  # type: ignore[arg-type]  # fold, check or call
+    names = {"raise_chart": "raise"}
+    odds = {names.get(k, k): p for k, p in probabilities.items()}
+    record = DecisionRecord(
+        info,
+        rule_index,
+        hand,
+        False,
+        odds,
+        names.get(picked.id, picked.id),
+        action,
+        ctx.legal.call_amount,
+    )
+    return action, record
+
+
 def decide_preflop(
-    ctx: DecisionContext, persona: Persona, policy: ChartPolicy
+    ctx: DecisionContext,
+    persona: Persona,
+    policy: ChartPolicy,
+    profile: Profile,
+    tuning: Tuning,
+    model: EquityModel,
 ) -> tuple[Action, DecisionRecord]:
     info = find_spot(ctx)
     rule_index = policy.rule_index(info.spot, info.position_group)
@@ -82,11 +127,7 @@ def decide_preflop(
     rng = ctx.rng
     uses_chart = rng.random() < persona.chart_adherence()
     if not uses_chart:
-        action = _safe(ctx)
-        record = DecisionRecord(
-            info, rule_index, hand, False, {}, "fold", action, ctx.legal.call_amount
-        )
-        return action, record
+        return _forgot_chart(ctx, info, rule_index, hand, profile, tuning, model)
     probs = action_probabilities(
         policy.stated(info.spot, rule_index, hand), SPOT_ACTIONS[info.spot], persona.mix_fidelity()
     )

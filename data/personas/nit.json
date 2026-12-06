@@ -36,5 +36,9 @@
  },
  "biases": {
   "riskAversion": 0.7
+ },
+ "tempo": {
+  "minSeconds": 1.0,
+  "maxSeconds": 2.8
  }
 }

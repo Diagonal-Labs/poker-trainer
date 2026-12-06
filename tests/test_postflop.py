@@ -196,3 +196,44 @@ def test_perceived_price_is_a_share_of_the_pot_including_the_bet() -> None:
         s = r.state
         assert r.perception.call_cost == pytest.approx(s.to_call / s.pot)
         assert r.perception.call_cost <= 1.0
+
+
+# --- a bot that forgot its chart (preflop through the pipeline) -----------------------------
+
+
+def test_a_forgetful_bot_reads_a_starting_hand_by_its_rank() -> None:
+    from pokersim.decision_engine.perception import _preflop_reading  # pyright: ignore
+
+    ctx = _flop_context()
+    state = build_state(ctx)
+    bot = BOTS["dave_station"]
+    from dataclasses import replace
+
+    pair = replace(state, hole=("As", "Ad"), board=())
+    junk = replace(state, hole=("7s", "2d"), board=())
+    assert _preflop_reading(pair, bot.tuning, bot.model).made == "monster"
+    assert _preflop_reading(junk, bot.tuning, bot.model).made == "air"
+
+
+def test_a_level_3_forgetful_bot_has_more_equity_with_aces_than_with_junk() -> None:
+    from dataclasses import replace
+
+    from pokersim.decision_engine.perception import perceive
+
+    bot = BOTS["solid_regular"]
+    state = build_state(_flop_context())
+    aces = perceive(
+        replace(state, hole=("As", "Ad"), board=()),
+        bot.profile,
+        bot.tuning,
+        bot.model,
+        random.Random(1),
+    )
+    junk = perceive(
+        replace(state, hole=("7s", "2d"), board=()),
+        bot.profile,
+        bot.tuning,
+        bot.model,
+        random.Random(1),
+    )
+    assert aces.equity > junk.equity + 0.2

@@ -38,15 +38,22 @@ def test_the_same_seed_gives_the_same_hands() -> None:
     assert run() == run()
 
 
-def test_zero_adherence_bots_never_use_the_chart_and_never_put_chips_in() -> None:
+def test_zero_adherence_bots_decide_with_the_pipeline_not_the_chart() -> None:
     bots, seats = _table(0.0)
     for n in range(60):
         setup = HandSetup(tuple(SeatEntry(i, 200) for i in range(6)), button=n % 6)
-        play_hand(setup, seats, 5, n)
+        play_hand(setup, seats, 5, n)  # an illegal action would raise
     records = [r for b in bots for r in b.records]
     assert records
     assert not any(r.chart_used for r in records)
-    assert {r.action.kind for r in records} <= {"check", "fold"}
+    assert all(abs(sum(r.probabilities.values()) - 1.0) < 1e-9 for r in records)
+    # it still plays: some hands put chips in, many fold, and a stronger hand plays more often
+    kinds = {r.action.kind for r in records}
+    assert {"fold", "call"} <= kinds
+    strong = [r for r in records if r.hand in ("AA", "KK", "QQ", "AKs")]
+    junk = [r for r in records if r.hand in ("72o", "83o", "92o", "73o")]
+    played = lambda rs: sum(r.action.kind != "fold" for r in rs) / max(len(rs), 1)  # noqa: E731
+    assert played(strong) > played(junk)
 
 
 def test_a_junk_hand_folds_and_the_record_traces_the_chart_line() -> None:
@@ -58,7 +65,9 @@ def test_a_junk_hand_folds_and_the_record_traces_the_chart_line() -> None:
     info_hand = "72o"
     probs = nit.policy.stated("open", nit.policy.rule_index("open", "early"), info_hand)
     assert probs == {}
-    action, record = decide_preflop(ctx, nit.persona, nit.policy)
+    action, record = decide_preflop(
+        ctx, nit.persona, nit.policy, nit.profile, nit.tuning, nit.model
+    )
     assert record.spot.spot == "open" and record.rule_index == 0
     assert record.chart_used and record.action == action
     assert abs(sum(record.probabilities.values()) - 1.0) < 1e-9

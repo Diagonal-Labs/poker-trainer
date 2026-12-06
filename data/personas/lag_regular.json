@@ -36,5 +36,9 @@
  },
  "biases": {
   "aggression": 0.5
+ },
+ "tempo": {
+  "minSeconds": 0.5,
+  "maxSeconds": 1.6
  }
 }

@@ -144,3 +144,23 @@ def test_opponent_cards_are_sent_only_when_the_player_asks_to_peek() -> None:
     assert got[1] and len(got[1]) == 2 and got[3] and got[0] is None and got[2] is None
     # peeking never changes the hand
     assert [e["kind"] for e in peeked["events"]] == [e["kind"] for e in plain["events"]]
+
+
+def test_bot_actions_carry_a_think_time_inside_the_persona_tempo() -> None:
+    from pathlib import Path
+
+    from pokersim.storage.persona_library import PersonaLibrary
+
+    library = PersonaLibrary(Path(__file__).resolve().parent.parent / "data")
+    tempo = {p: library.persona(p).tempo for p in PERSONAS}
+    client = TestClient(create_app())
+    body = {"seed": 4, "handNumber": 0, "button": 2, "seats": _seats(), "actions": []}
+    view = client.post("/api/hand", json=body).json()
+    bot_events = [e for e in view["events"] if e["seat"] != view["hero"]]
+    assert bot_events
+    for e in bot_events:
+        t = tempo[PERSONAS[e["seat"] - 1]]
+        assert round(t.minSeconds * 1000) <= e["thinkMs"] <= round(t.maxSeconds * 1000)
+    again = client.post("/api/hand", json=body).json()
+    assert [e["thinkMs"] for e in again["events"]] == [e["thinkMs"] for e in view["events"]]
+    assert all(e["thinkMs"] is None for e in view["events"] if e["seat"] == view["hero"])
