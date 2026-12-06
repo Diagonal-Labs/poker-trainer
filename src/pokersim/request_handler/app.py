@@ -53,7 +53,8 @@ def create_app(data_dir: Path = DATA, frontend_dir: Path = FRONTEND) -> FastAPI:
         page = frontend_dir / "index.html"
         if not page.exists():
             raise HTTPException(status_code=404, detail="frontend/index.html is missing")
-        return FileResponse(page)
+        # The page changes with every release; never let a browser reuse an old copy.
+        return FileResponse(page, headers={"Cache-Control": "no-cache"})
 
     return app
 

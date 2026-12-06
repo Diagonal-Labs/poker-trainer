@@ -233,3 +233,9 @@ From playing and feedback on the table. Decided on my own. Review.
 ## Open
 
 - License. Undecided, since the project may be commercialized. Add one before the repo goes public.
+
+## Fix: stale page after an update
+
+The page was served without cache headers, so a browser could keep showing the old `index.html`
+(old Opponents panel, styles as seat labels) while the server already ran new code and data.
+`/` now sends `Cache-Control: no-cache`, so the browser checks for a new copy on every load.
