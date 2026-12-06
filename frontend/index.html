@@ -23,7 +23,12 @@
   .table { position:relative; aspect-ratio: 16/10; min-height:420px; background:radial-gradient(ellipse at center,var(--felt) 0%,var(--felt2) 100%);
     border:10px solid #3a2a1a; border-radius:50% / 46%; box-shadow:0 8px 30px #0008 inset, 0 4px 20px #000a; }
   .center { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); text-align:center; }
-  .pot { color:var(--gold); font-weight:600; margin-bottom:6px; min-height:22px; }
+  .pot { display:flex; gap:10px; align-items:center; justify-content:center; color:var(--gold); font-weight:600; margin-bottom:8px; min-height:34px; }
+  .potchips { display:inline-flex; min-width:24px; justify-content:center; }
+  .chips { display:inline-flex; gap:3px; align-items:flex-end; }
+  .chips .col { position:relative; width:22px; }
+  .chips .chip { position:absolute; left:0; width:22px; height:14px; border-radius:50%; border:2px dashed rgba(255,255,255,.7); box-shadow:0 2px 0 rgba(0,0,0,.45); }
+  .chip.c1 { background:#e8e8e8; border-color:#999; } .chip.c5 { background:#c0392b; } .chip.c25 { background:#1f8a4c; } .chip.c100 { background:#222; }
   .board { display:flex; gap:6px; justify-content:center; min-height:62px; }
   .card { width:42px; height:60px; background:#f7f7f2; color:#111; border-radius:6px; display:flex; flex-direction:column; align-items:center;
     justify-content:center; font-weight:700; font-size:18px; line-height:1; box-shadow:0 2px 4px #0006; }
@@ -36,7 +41,7 @@
   .tag.aggro { background:#6b4b00; border-color:var(--gold); color:#ffe9a8; } .tag.win { background:#14532d; border-color:#7be0a0; color:#b8f5cf; }
   .tag.think { background:#10231a; color:var(--dim); font-weight:500; }
   .fly { position:absolute; z-index:5; width:28px; height:40px; font-size:0; pointer-events:none; }
-  .deck { position:absolute; left:50%; top:33%; width:34px; height:48px; transform:translate(-50%,-50%); border-radius:6px; border:1px solid #1b2f55;
+  .deck { position:absolute; left:62%; top:80%; transition:left .5s ease, top .5s ease; width:34px; height:48px; transform:translate(-50%,-50%); border-radius:6px; border:1px solid #1b2f55;
     background:repeating-linear-gradient(45deg,#2a4d8f,#2a4d8f 4px,#223f75 4px,#223f75 8px); box-shadow:2px 2px 0 #1b2f55, 4px 4px 0 #14234a; }
   .card.deal-in { animation:dealin .38s ease-out; } .card.flip { animation:flip .4s ease-out; }
   @keyframes dealin { from { transform:translateY(-70px) scale(.55) rotateY(90deg); opacity:0; } to { transform:none; opacity:1; } }
@@ -54,7 +59,8 @@
   .stack { color:var(--gold); }
   .hole { display:flex; gap:3px; justify-content:center; margin-bottom:4px; min-height:34px; }
   .hole .card { width:28px; height:40px; font-size:13px; } .hole .card small { font-size:14px; }
-  .bet { position:absolute; transform:translate(-50%,-50%); background:#caa23a; color:#251c00; border-radius:14px; padding:1px 9px; font-weight:700; font-size:13px; }
+  .bet { position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .bet .amt { background:#0a140fcc; color:var(--gold); border-radius:10px; padding:0 7px; font-weight:700; font-size:12px; }
   .dealer { display:inline-block; background:#fff; color:#000; border-radius:50%; width:18px; height:18px; font-size:11px; font-weight:800; line-height:18px; margin-left:4px; }
   .actions { margin-top:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; min-height:46px; }
   .raise { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
@@ -80,6 +86,7 @@
   <span class="stat">Your stack <b id="herostack">-</b></span>
   <span class="stat">Session <b id="net">$0</b></span>
   <span style="flex:1"></span>
+  <label class="stat"><input type="checkbox" id="sound" checked> Sound</label>
   <label class="stat">Speed <select id="speed"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value="0.45">Fast</option><option value="0">Instant</option></select></label>
   <button id="newsession">New session</button>
 </header>
@@ -87,7 +94,7 @@
   <section>
     <div class="table" id="table">
       <div class="deck" id="deck"></div>
-      <div class="center"><div class="pot" id="pot"></div><div class="board" id="board"></div></div>
+      <div class="center"><div class="pot"><span class="potchips" id="potchips"></span><span id="pot"></span></div><div class="board" id="board"></div></div>
     </div>
     <div class="actions" id="actions"></div>
     <div class="hint" id="hint">Click the table to skip the animation. Click an opponent to peek at their cards.</div>
@@ -110,8 +117,8 @@ const START = 200;
 // Seat positions (percent of the table), hero (seat 0) at the bottom, clockwise.
 const POS = [[50, 92], [10, 70], [10, 24], [50, 9], [90, 24], [90, 70]];
 const BETPOS = [[50, 70], [26, 62], [26, 32], [50, 27], [74, 32], [74, 62]];
-const POTPOS = [50, 46];
-const DECKPOS = [50, 33];
+// Where the deck sits for each dealer seat: beside the dealer, never over the pot or the board.
+const DECKS = [[62, 80], [21, 78], [21, 17], [61, 17], [79, 17], [79, 78]];
 const DEFAULT_OPPONENTS = ["nit", "dave_station", "lag_regular", "maniac", "solid_regular"];
 
 let personas = [];
@@ -128,8 +135,62 @@ let factor = 1;       // animation speed: 0 is instant
 function save() { try { localStorage.setItem("pokersim", JSON.stringify({ session, actions, reasons })); } catch (e) { /* storage may be unavailable */ } }
 function load() { try { return JSON.parse(localStorage.getItem("pokersim")); } catch (e) { return null; } }
 
+// ---- sound: small synthesized effects, no audio files ------------------------------------------
+let audio = null;
+function ctx() {
+  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = false; } }
+  if (audio && audio.state === "suspended") audio.resume();
+  return audio;
+}
+function tone(c, freq, start, dur, type, gain, slideTo) {
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, start);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, start + dur);
+  g.gain.setValueAtTime(gain, start); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(g); g.connect(c.destination); o.start(start); o.stop(start + dur + 0.02);
+}
+function noise(c, start, dur, freq, gain) {
+  const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = buf; f.type = "bandpass"; f.frequency.value = freq; g.gain.value = gain;
+  src.connect(f); f.connect(g); g.connect(c.destination); src.start(start);
+}
+function sound(name, n) {
+  if (!$("sound").checked || factor === 0 || skip) return;
+  const c = ctx(); if (!c) return;
+  const t = c.currentTime;
+  switch (name) {
+    case "deal": noise(c, t, 0.07, 2400, 0.35); break;
+    case "chips": for (let i = 0; i < Math.min(n || 2, 5); i++) tone(c, 1500 + Math.random() * 700, t + i * 0.045, 0.06, "triangle", 0.18); break;
+    case "check": tone(c, 150, t, 0.09, "sine", 0.5); tone(c, 150, t + 0.14, 0.09, "sine", 0.4); break;
+    case "fold": noise(c, t, 0.18, 900, 0.25); break;
+    case "turn": tone(c, 880, t, 0.28, "sine", 0.22); tone(c, 1320, t + 0.09, 0.3, "sine", 0.12); break;
+    case "win": [523, 659, 784].forEach((f, i) => tone(c, f, t + i * 0.09, 0.28, "triangle", 0.2)); break;
+    default: break;
+  }
+}
+const actionSound = (kind, bet) => { if (kind === "fold" || kind === "muck") sound("fold"); else if (kind === "check") sound("check"); else if (kind === "call" || kind === "bet" || kind === "raise") sound("chips", 1 + Math.round(Math.log2(1 + bet / 4))); };
 const sleep = (ms) => (skip || factor === 0 ? Promise.resolve() : new Promise((r) => setTimeout(r, ms * factor)));
 const animated = () => !skip && factor > 0;
+
+const DENOMS = [100, 25, 5, 1];
+// A stack of poker chips for an amount: one column per denomination, largest first.
+function chipsEl(amount, size) {
+  const wrap = document.createElement("span"); wrap.className = "chips";
+  let left = amount;
+  const step = size === "small" ? 3 : 4;
+  for (const d of DENOMS) {
+    const n = Math.floor(left / d); left -= n * d;
+    if (!n) continue;
+    const shown = Math.min(n, size === "small" ? 4 : 7);
+    const col = document.createElement("span"); col.className = "col";
+    col.style.height = (14 + (shown - 1) * step) + "px";
+    for (let i = 0; i < shown; i++) { const c = document.createElement("span"); c.className = "chip c" + d; c.style.bottom = (i * step) + "px"; col.appendChild(c); }
+    wrap.appendChild(col);
+  }
+  return wrap;
+}
 
 function cardEl(c, extra) {
   const d = document.createElement("div");
@@ -260,7 +321,7 @@ async function present(v) {
   }
   display.acting = null; display.status = "";
   if (v.complete) await finish(v, info);
-  else if (v.waitingFor === v.hero) { display.acting = v.hero; }
+  else if (v.waitingFor === v.hero) { display.acting = v.hero; sound("turn"); }
   display.shown = v.events.length;
   render();
 }
@@ -272,6 +333,7 @@ async function deal(v) {
     for (const seat of v.dealOrder) {
       if (!display.seats[seat]) continue;
       await fly(seat, round);
+      sound("deal");
       display.seats[seat].dealt = round + 1;
       render();
     }
@@ -287,10 +349,12 @@ function fly(seat, idx) {
     if (!hole) return resolve();
     const hr = hole.getBoundingClientRect();
     const el = cardEl(null, " fly"); el.textContent = "";
-    el.style.left = DECKPOS[0] + "%"; el.style.top = DECKPOS[1] + "%";
+    const dr = $("deck").getBoundingClientRect();
+    const fx = dr.left + dr.width / 2 - tr.left, fy = dr.top + dr.height / 2 - tr.top;
+    el.style.left = fx + "px"; el.style.top = fy + "px";
     table.appendChild(el);
-    const dx = hr.left + hr.width / 2 + (idx ? 16 : -16) - (tr.left + tr.width * DECKPOS[0] / 100);
-    const dy = hr.top + hr.height / 2 - (tr.top + tr.height * DECKPOS[1] / 100);
+    const dx = hr.left + hr.width / 2 + (idx ? 16 : -16) - (tr.left + fx);
+    const dy = hr.top + hr.height / 2 - (tr.top + fy);
     const spin = (seat * 37 + idx * 90) % 40 - 20;
     const a = el.animate([
       { transform: "translate(-50%,-50%) rotate(0deg) scale(1.3)" },
@@ -310,7 +374,7 @@ async function playEvent(v, e, info) {
     display.thinking = e.seat !== v.hero && "show muck".indexOf(e.kind) < 0;
     display.status = info[e.seat].name + (display.thinking ? " is thinking..." : "");
     render();
-    if (display.thinking) await sleep(650);
+    if (display.thinking) await sleep(e.thinkMs || 650);
   }
   display.thinking = false;
   const prev = { ...seat };
@@ -331,6 +395,7 @@ async function playEvent(v, e, info) {
   display.status = label ? info[e.seat].name + ": " + label.text.toLowerCase() : "";
   if (e.kind === "show" || e.kind === "muck") seat.faceUp = e.kind === "show";
   display.shown = e.index + 1;
+  if (real) actionSound(e.kind, prev.stack - display.seats[e.seat].stack);
   render();
   await sleep(real ? 520 : 200);
   if (sweep) await sweepBets(t);
@@ -339,6 +404,7 @@ async function playEvent(v, e, info) {
     while (display.board.length < t.board.length) {
       display.board.push(t.board[display.board.length]);
       display.newCard = display.board.length - 1;
+      sound("deal");
       render(); await sleep(380);
       display.newCard = -1;
     }
@@ -350,7 +416,9 @@ async function sweepBets(t) {
   const els = [...$("table").querySelectorAll(".bet")];
   if (animated()) {
     await Promise.all(els.map((el) => new Promise((resolve) => {
-      const a = el.animate([{ left: el.style.left, top: el.style.top, opacity: 1 }, { left: POTPOS[0] + "%", top: POTPOS[1] + "%", opacity: 0.3 }], { duration: 360 * factor, easing: "ease-in" });
+      const pr = $("potchips").getBoundingClientRect(), tr = $("table").getBoundingClientRect();
+      const px = ((pr.left + pr.width / 2 - tr.left) / tr.width * 100) + "%", py = ((pr.top + pr.height / 2 - tr.top) / tr.height * 100) + "%";
+      const a = el.animate([{ left: el.style.left, top: el.style.top, opacity: 1 }, { left: px, top: py, opacity: 0.3 }], { duration: 360 * factor, easing: "ease-in" });
       a.onfinish = resolve; a.oncancel = resolve;
     })));
   }
@@ -359,8 +427,14 @@ async function sweepBets(t) {
 }
 
 async function finish(v, info) {
-  // reveal any cards that were shown at showdown, then pay the winners
+  // gather any chips still in front of players, reveal cards shown at showdown, then pay the winners
+  if (Object.values(display.seats).some((x) => x.bet > 0)) {
+    await sweepBets({ seats: Object.keys(display.seats).map((k) => ({ seat: Number(k) })) });
+  }
   for (const s of v.seats) if (s.cards && s.seat !== v.hero && display.seats[s.seat].inHand) { display.seats[s.seat].faceUp = true; }
+  render(); await sleep(450);
+  const winners = Object.entries(v.result.payoffs).filter(([, n]) => n > 0).map(([seat]) => Number(seat));
+  await awardPot(winners);
   for (const [seat, d] of Object.entries(display.seats)) { d.bet = 0; if (v.result.finalStacks[seat] !== undefined) d.stack = v.result.finalStacks[seat]; }
   display.pot = 0;
   for (const [seat, net] of Object.entries(v.result.payoffs)) {
@@ -370,7 +444,30 @@ async function finish(v, info) {
   }
   display.done = true;
   render(); renderBanner();
+  if (v.result.payoffs[v.hero] > 0) sound("win"); else sound("chips", 3);
   await sleep(400);
+}
+
+// Slide the pot's chips to each winner's seat.
+async function awardPot(winners) {
+  const src = $("potchips");
+  if (!animated() || !src.firstChild || !winners.length) return;
+  const table = $("table"), tr = table.getBoundingClientRect(), sr = src.getBoundingClientRect();
+  const runs = winners.map((seat) => new Promise((resolve) => {
+    const plate = table.querySelector('.seat[data-seat="' + seat + '"] .plate');
+    if (!plate) return resolve();
+    const pr = plate.getBoundingClientRect();
+    const clone = document.createElement("div"); clone.style.cssText = "position:absolute;z-index:6;pointer-events:none;transform:translate(-50%,-50%)";
+    clone.appendChild(src.firstChild.cloneNode(true));
+    clone.style.left = (sr.left + sr.width / 2 - tr.left) + "px"; clone.style.top = (sr.top + sr.height / 2 - tr.top) + "px";
+    table.appendChild(clone);
+    const dx = pr.left + pr.width / 2 - (sr.left + sr.width / 2), dy = pr.top + pr.height / 2 - (sr.top + sr.height / 2);
+    const a = clone.animate([{ transform: "translate(-50%,-50%)", opacity: 1 }, { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))", opacity: 0.2 }], { duration: 520 * factor, easing: "ease-in-out" });
+    const done = () => { clone.remove(); resolve(); };
+    a.onfinish = done; a.oncancel = done;
+  }));
+  $("potchips").innerHTML = ""; $("pot").textContent = "";
+  await Promise.all(runs);
 }
 
 // ---- drawing ------------------------------------------------------------------------------
@@ -379,7 +476,12 @@ function render(opts) {
   if (!view || !display) return;
   const t = $("table");
   t.querySelectorAll(".seat,.bet").forEach((n) => n.remove());
+  const onTable = Object.values(display.seats).reduce((n, x) => n + x.bet, 0);
   $("pot").textContent = display.pot ? "Pot $" + display.pot : "";
+  const pc = $("potchips"); pc.innerHTML = "";
+  if (display.pot - onTable > 0) pc.appendChild(chipsEl(display.pot - onTable, "big"));
+  const deckAt = DECKS[view.seats.find((x) => x.isButton).seat];
+  $("deck").style.left = deckAt[0] + "%"; $("deck").style.top = deckAt[1] + "%";
   const board = $("board"); board.innerHTML = "";
   display.board.forEach((c, i) => board.appendChild(cardEl(c, animated() && i === display.newCard ? " deal-in" : "")));
   const info = statics();
@@ -406,7 +508,8 @@ function render(opts) {
     else if (d.label) { const tg = document.createElement("div"); tg.className = "tag " + d.label.cls; tg.textContent = d.label.text; if (!d.label.fresh) tg.style.animation = "none"; d.label.fresh = false; el.appendChild(tg); }
     t.appendChild(el);
     if (d.bet > 0) {
-      const b = document.createElement("div"); b.className = "bet"; b.textContent = "$" + d.bet;
+      const b = document.createElement("div"); b.className = "bet";
+      b.appendChild(chipsEl(d.bet, "small")); const amt = document.createElement("span"); amt.className = "amt"; amt.textContent = "$" + d.bet; b.appendChild(amt);
       b.style.left = BETPOS[i][0] + "%"; b.style.top = BETPOS[i][1] + "%"; t.appendChild(b);
     }
   }
@@ -501,10 +604,12 @@ function renderSetup() {
 $("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset.")) newSession(); };
 $("reasons").onchange = () => view && display && renderLog();
 $("peekall").onchange = () => peekRefresh();
+$("sound").onchange = () => { try { localStorage.setItem("pokersim-sound", $("sound").checked ? "1" : "0"); } catch (e) { /* ignore */ } };
 $("table").addEventListener("click", () => { skip = true; });
 $("speed").onchange = () => { factor = Number($("speed").value); try { localStorage.setItem("pokersim-speed", $("speed").value); } catch (e) { /* ignore */ } };
 
 (async function init() {
+  try { const sd = localStorage.getItem("pokersim-sound"); if (sd !== null) $("sound").checked = sd === "1"; } catch (e) { /* ignore */ }
   try { const sp = localStorage.getItem("pokersim-speed"); if (sp !== null) { $("speed").value = sp; factor = Number(sp); } } catch (e) { /* ignore */ }
   personas = await api("/api/personas");
   const saved = load();

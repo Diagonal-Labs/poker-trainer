@@ -41,7 +41,9 @@ class BotSeat:
         if "show" in ctx.legal.kinds:
             return Action("show")
         if ctx.snapshot.street == "preflop":
-            action, record = decide_preflop(ctx, self.persona, self.policy)
+            action, record = decide_preflop(
+                ctx, self.persona, self.policy, self.profile, self.tuning, self.model
+            )
             self.records.append(record)
             return action
         action, post = decide_postflop(ctx, self.profile, self.tuning, self.model)

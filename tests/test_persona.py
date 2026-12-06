@@ -83,3 +83,18 @@ def test_a_persona_file_must_match_its_name(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="has id"):
         PersonaLibrary(tmp_path).persona("other")
+
+
+def test_tempo_must_be_an_ordered_range_and_every_starter_has_one() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from pokersim.schemas.persona import Tempo
+
+    with pytest.raises(ValidationError):
+        Tempo(minSeconds=2.0, maxSeconds=1.0)
+    for persona_id in LIB.persona_ids():
+        tempo = LIB.persona(persona_id).tempo
+        assert 0 < tempo.minSeconds < tempo.maxSeconds
+    # the maniac acts faster than the nit
+    assert LIB.persona("maniac").tempo.maxSeconds < LIB.persona("nit").tempo.minSeconds * 1.5

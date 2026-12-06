@@ -20,6 +20,7 @@ class Tuning:
     money: dict[str, Any]
     multiway: dict[str, Any]
     equity_samples: int
+    preflop: dict[str, Any]  # hand-category cutoffs and equities for a bot that forgot its chart
     bias_scales: dict[str, float]  # slider name -> pot units at a slider value of 1
 
     @classmethod
@@ -30,6 +31,7 @@ class Tuning:
             money=scales["money"],
             multiway=scales["multiway"],
             equity_samples=int(scales["equitySamples"]),
+            preflop=scales["preflop"],
             bias_scales={
                 name: float(v["potUnits"]) for name, v in bias_scales.items() if "potUnits" in v
             },

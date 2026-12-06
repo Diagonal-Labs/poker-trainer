@@ -181,6 +181,33 @@ From playing: everyone folded to my all-ins, and I wanted to look at opponents' 
 - **`tools/simulate_shoves.py`** measures the call rate against a shove, by street.
 - Numbers are in `docs/postflop_simulation.md`.
 
+## Slice 8
+
+From playing and feedback on the table. Decided on my own. Review.
+
+- **Deck beside the dealer.** The deck sits next to the button seat (one fixed spot per seat), and cards are dealt
+  from it. It moves with the button. The centre of the table is for the pot and the board only.
+- **Chips.** The pot and every bet are drawn as chip stacks ($1 white, $5 red, $25 green, $100 black, largest
+  first). The pot's number shows the whole pot including bets in front of players, but its chips show only the
+  collected part. At the end of a hand the pot chips slide to the winner.
+- **Sound.** Small effects made in the browser (card, chips, check, fold, your turn, win). No audio files. A Sound
+  checkbox in the header, remembered in the browser. It is off in Instant speed and when you skip.
+- **Thinking time per persona.** A new persona field `tempo` (`minSeconds`, `maxSeconds`, default 0.5 to 1.4). A
+  bot's pause runs from the minimum for an obvious decision to the maximum for a close one, plus some jitter from
+  the hand's seed, so a replay is identical. The server sends it as `thinkMs` on each new bot action. The page
+  uses it for the "thinking..." pause. Starters: maniac 0.3 to 0.9, Dave 0.6 to 1.6, LAG 0.5 to 1.6, solid 0.7 to 1.9,
+  fit-or-fold 0.8 to 2.0, nit 1.0 to 2.8.
+- **A bot that forgets its chart now uses the full pipeline** (what the design doc said it should). The old
+  check-or-fold stand-in is gone. It reads the starting hand by its place in the hand ranking (top 3 percent is a
+  monster, 10 strong, 25 medium, 50 weak, the rest air; Level 3 uses real equity against the ranges it believes
+  in), prices the bet, and chooses fold, call or raise to the size its chart would use. Tables are in
+  `perceptionScales.preflop` in `data/presets.json`. The multiway lottery bonus is not applied preflop.
+- **Retuned for that:** fit-or-fold stickiness -0.4 (it folds to bets unless it has something).
+- **Dave's chart** now defends more against 3-bets and 4-bets (`f0` 0.30, `h0` 0.15 in
+  `tools/generate_charts.py`, then `make charts`), so he calls a 100 big blind preflop shove 56 percent of the time
+  (was 28). `callBonus` is -0.15 (was -0.1).
+- Results: every persona's VPIP and PFR are inside their target ranges again; see `docs/postflop_simulation.md`.
+
 ## Earlier (see the design doc)
 
 - PokerKit 0.7.x pinned, wrapped behind `game_engine.rules`. eval7 for all equity.

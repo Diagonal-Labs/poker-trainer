@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pokersim.decision_engine.decision_state import DecisionState
 from pokersim.decision_engine.equity import EquityModel
 from pokersim.decision_engine.hand_category import HandReading, read_hand
+from pokersim.decision_engine.preflop import hand_class
 from pokersim.decision_engine.presets import Profile, Tuning
 
 ORDER = ("air", "weak", "medium", "strong", "monster")  # made-hand categories, worst first
@@ -42,9 +43,10 @@ def _table_equity(table: dict[str, float], position: float) -> float:
     return table[ORDER[low]] * (1 - frac) + table[ORDER[high]] * frac
 
 
-def _read_category(reading: HandReading, profile: Profile) -> tuple[str, float]:
+def _read_category(
+    reading: HandReading, profile: Profile, table: dict[str, float]
+) -> tuple[str, float]:
     """Category name and its place in ORDER if it is a made hand (else -1 for a draw)."""
-    table = profile.category_table
     made_equity = table[reading.made]
     draw_equity = table.get(reading.draw, 0.0) if reading.draw != "none" else 0.0
     if profile.level == 1 and reading.draw == "weak_draw":
@@ -54,13 +56,32 @@ def _read_category(reading: HandReading, profile: Profile) -> tuple[str, float]:
     return reading.made, float(ORDER.index(reading.made))
 
 
+def _preflop_reading(state: DecisionState, tuning: Tuning, model: EquityModel) -> HandReading:
+    """Sort a starting hand into a category by where it stands in the hand ranking."""
+    hand = hand_class(state.hole)
+    share = model.ranking.index(hand) / len(model.ranking)
+    cutoffs = tuning.preflop["cutoffs"]
+    made = next((c for c in ORDER[:0:-1] if share < cutoffs.get(c, -1.0)), "air")
+    return HandReading(
+        made=made,
+        draw="none",
+        is_pair=len(hand) == 2,
+        ace_high=hand[0] == "A" and len(hand) == 3,
+        scary_board=False,
+        wet_board=False,
+    )
+
+
 def perceive(
     state: DecisionState, profile: Profile, tuning: Tuning, model: EquityModel, rng: random.Random
 ) -> Perception:
     to_pot = state.to_call / max(state.pot, 1)  # scores are in units of the pot including the bet
     cost = _perceived_cost(state, profile, tuning, to_pot)
     n_opp = len(state.opponents)
-    reading = read_hand(state.hole, state.board)
+    preflop = not state.board
+    reading = (
+        _preflop_reading(state, tuning, model) if preflop else read_hand(state.hole, state.board)
+    )
     wet_hand = reading.made in ("strong", "medium") and reading.wet_board
     if profile.hand_strength >= 3:
         buckets = tuple(o.range_percent for o in state.opponents)
@@ -68,9 +89,9 @@ def perceive(
         category = "equity"
         flags: dict[str, float] = {}
     else:
-        category, place = _read_category(reading, profile)
+        table = tuning.preflop["equity"] if preflop else profile.category_table
+        category, place = _read_category(reading, profile, table)
         flags = {}
-        table = profile.category_table
         if place < 0:
             equity = table[category]
         else:
@@ -94,8 +115,9 @@ def perceive(
             equity += profile.misreads.get("pairOvervalue", 0.0)
         elif reading.ace_high and category == "air":
             equity += profile.misreads.get("aceHighOvervalue", 0.0)
-        per_extra = tuning.multiway["equityPerExtraOpponent"][profile.multiway]
-        equity += per_extra * max(n_opp - 1, 0)
+        if not preflop:  # the lottery bonus is for postflop pots with several players
+            per_extra = tuning.multiway["equityPerExtraOpponent"][profile.multiway]
+            equity += per_extra * max(n_opp - 1, 0)
     if profile.noise:
         equity += rng.uniform(-profile.noise, profile.noise)
     return Perception(category, min(max(equity, 0.0), 1.0), cost, flags, wet_hand)

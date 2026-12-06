@@ -37,5 +37,9 @@
  "biases": {
   "stickiness": 1.0,
   "aggression": -0.5
+ },
+ "tempo": {
+  "minSeconds": 0.6,
+  "maxSeconds": 1.6
  }
 }

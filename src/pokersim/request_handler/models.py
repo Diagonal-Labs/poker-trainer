@@ -86,6 +86,7 @@ class EventOut(_Model):
     amount: int
     reason: str | None = None  # why a bot acted; only for actions made in this request
     after: TableOut | None = None  # the table right after this action (for actions not yet seen)
+    thinkMs: int | None = None  # how long a bot seems to think first; only for bot actions made now
 
 
 class ResultOut(_Model):
