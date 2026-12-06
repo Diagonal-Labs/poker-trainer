@@ -73,7 +73,10 @@
   .log div { padding:2px 0; border-bottom:1px solid #14221a; font-size:13px; }
   .log .street { color:var(--gold); margin-top:6px; border:none; font-weight:600; }
   .reason { color:#7fb0e8; font-size:12px; margin-left:8px; }
-  .setup { display:grid; grid-template-columns: auto 1fr; gap:6px 8px; align-items:center; margin-bottom:10px; }
+  .setup { display:grid; gap:6px; margin-bottom:10px; }
+  .player { display:grid; grid-template-columns: 90px 1fr; gap:6px; }
+  .player input { background:#0a140f; color:var(--ink); border:1px solid #2f5b43; border-radius:6px; padding:4px 6px; min-width:0; }
+  .player select { min-width:0; width:100%; }
   .setup select { background:#0a140f; color:var(--ink); border:1px solid #2f5b43; border-radius:6px; padding:4px; }
   label.opt { display:flex; gap:6px; align-items:center; color:var(--dim); font-size:13px; margin:6px 0; }
 </style>
@@ -101,7 +104,7 @@
     <div class="banner" id="banner" hidden></div>
   </section>
   <aside>
-    <h3>Opponents</h3>
+    <h3>Players</h3>
     <div class="setup" id="setup"></div>
     <label class="opt"><input type="checkbox" id="reasons"> Show why bots acted (debug)</label>
     <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
@@ -119,10 +122,15 @@ const POS = [[50, 92], [10, 70], [10, 24], [50, 9], [90, 24], [90, 70]];
 const BETPOS = [[50, 70], [26, 62], [26, 32], [50, 27], [74, 32], [74, 62]];
 // Where the deck sits for each dealer seat: beside the dealer, never over the pot or the board.
 const DECKS = [[62, 80], [21, 78], [21, 17], [61, 17], [79, 17], [79, 78]];
-const DEFAULT_OPPONENTS = ["nit", "dave_station", "lag_regular", "maniac", "solid_regular"];
+// Each seat is a person with a name; the playing style (a persona) is a separate setting.
+const DEFAULT_PLAYERS = [
+  { name: "Walt", style: "nit" }, { name: "Dave", style: "dave_station" }, { name: "Priya", style: "lag_regular" },
+  { name: "Tony", style: "maniac" }, { name: "Linda", style: "solid_regular" },
+];
+const clonePlayers = (list) => list.map((p) => ({ name: p.name, style: p.style }));
 
 let personas = [];
-let session = null;   // { seed, handNumber, button, stacks, opponents, hands, net }
+let session = null;   // { seed, handNumber, button, stacks, players, pending, hands, net }
 let view = null;      // the last response
 let actions = [];     // actions of the current hand
 let reasons = {};     // event index -> why a bot acted
@@ -208,14 +216,17 @@ async function api(path, body) {
 }
 
 function seatsPayload() {
-  return [0, 1, 2, 3, 4, 5].map((i) => ({ seat: i, personaId: i === 0 ? null : session.opponents[i - 1], stack: session.stacks[i] }));
+  return [0, 1, 2, 3, 4, 5].map((i) => (i === 0
+    ? { seat: 0, personaId: null, stack: session.stacks[0] }
+    : { seat: i, personaId: session.players[i - 1].style, name: session.players[i - 1].name, stack: session.stacks[i] }));
 }
 
 function newSession() {
-  const opp = [...document.querySelectorAll("#setup select")].map((s) => s.value);
+  const chosen = session && session.pending ? clonePlayers(session.pending) : clonePlayers(DEFAULT_PLAYERS);
   session = { seed: Math.floor(Math.random() * 1e9), handNumber: 0, button: 5, hands: 0, net: 0,
-    stacks: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, START])), opponents: opp.length === 5 ? opp : DEFAULT_OPPONENTS };
+    stacks: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, START])), players: chosen, pending: clonePlayers(chosen) };
   display = null;
+  renderSetup();
   startHand();
 }
 
@@ -264,6 +275,8 @@ function togglePeek(seat) {
 
 function nextHand() {
   const n = view.next;
+  session.players = clonePlayers(session.pending);  // name and style changes apply from this hand
+  renderSetupNote();
   session.net += view.result.payoffs[view.hero];
   session.stacks = n.stacks; session.button = n.button; session.handNumber = n.handNumber; session.hands += 1;
   startHand();
@@ -500,7 +513,7 @@ function render(opts) {
         hole.appendChild(cardEl(card, (i === view.hero && d.faceUp && !display.flipped ? " flip" : "") + (peeked ? " peek" : "")));
       }
     }
-    if (i !== view.hero) { el.title = "Click to peek at this player's cards"; el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
+    if (i !== view.hero) { el.title = s.name + " (" + s.style + "): click to peek at their cards"; el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
     const plate = document.createElement("div"); plate.className = "plate";
     plate.innerHTML = '<div class="name">' + s.name + (s.isButton ? '<span class="dealer">D</span>' : "") + '</div><div class="meta">' + s.position + '</div><div class="stack">$' + d.stack + (d.allIn ? " all-in" : "") + "</div>";
     el.appendChild(hole); el.appendChild(plate);
@@ -592,13 +605,24 @@ function renderActions() {
 
 function renderSetup() {
   const box = $("setup"); box.innerHTML = "";
-  const chosen = (session && session.opponents) || DEFAULT_OPPONENTS;
+  if (!session) return;
   for (let i = 1; i <= 5; i++) {
-    const l = document.createElement("span"); l.textContent = "Seat " + i; l.className = "meta";
-    const s = document.createElement("select");
-    personas.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; o.title = p.description; if (p.id === chosen[i - 1]) o.selected = true; s.appendChild(o); });
-    box.appendChild(l); box.appendChild(s);
+    const row = document.createElement("div"); row.className = "player";
+    const name = document.createElement("input"); name.type = "text"; name.maxLength = 20; name.value = session.pending[i - 1].name;
+    name.placeholder = "Name"; name.title = "Seat " + i + " name";
+    name.oninput = () => { session.pending[i - 1].name = name.value.trim() || DEFAULT_PLAYERS[i - 1].name; save(); renderSetupNote(); };
+    const style = document.createElement("select"); style.title = "Playing style";
+    personas.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; o.title = p.description; if (p.id === session.pending[i - 1].style) o.selected = true; style.appendChild(o); });
+    style.onchange = () => { session.pending[i - 1].style = style.value; save(); renderSetupNote(); };
+    row.appendChild(name); row.appendChild(style); box.appendChild(row);
   }
+  const note = document.createElement("div"); note.id = "setupnote"; note.className = "hint"; box.appendChild(note); renderSetupNote();
+}
+
+function renderSetupNote() {
+  const note = $("setupnote"); if (!note) return;
+  const changed = session.pending.some((p, i) => p.name !== session.players[i].name || p.style !== session.players[i].style);
+  note.textContent = changed ? "Changes apply from the next hand." : "Pick a name and a playing style for each seat.";
 }
 
 $("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset.")) newSession(); };
@@ -615,9 +639,13 @@ $("speed").onchange = () => { factor = Number($("speed").value); try { localStor
   const saved = load();
   if (saved && saved.session && saved.session.net !== undefined) {
     session = saved.session; actions = saved.actions || []; reasons = saved.reasons || {};
+    if (!session.players) {  // a session saved before names were separate from styles
+      session.players = (session.opponents || DEFAULT_PLAYERS.map((p) => p.style)).map((st, i) => ({ name: DEFAULT_PLAYERS[i].name, style: st }));
+      session.pending = clonePlayers(session.players);
+    }
     renderSetup();
     await step(null);
-  } else { renderSetup(); newSession(); }
+  } else { newSession(); }
 })();
 </script>
 </body>

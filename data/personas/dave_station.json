@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "id": "dave_station",
- "name": "Dave",
+ "name": "Calling station",
  "description": "Calls too much and rarely raises.",
  "version": 1,
  "skillLevel": 2,

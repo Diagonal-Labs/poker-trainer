@@ -191,7 +191,7 @@ def _describe(
     names = {s.seat: HUMAN_NAME for s in req.seats if s.personaId is None}
     for s in req.seats:
         if s.personaId is not None:
-            names[s.seat] = bots[s.seat].persona.name
+            names[s.seat] = (s.name or "").strip() or bots[s.seat].persona.name
     snap = hand.snapshot()
     result = hand.result() if complete else None
     shown = result.shown if result else {}
@@ -228,6 +228,7 @@ def _describe(
             SeatOut(
                 seat=s.seat,
                 name=names[s.seat],
+                style=bots[s.seat].persona.name if s.seat in bots else None,
                 personaId=persona_of[s.seat],
                 position=s.position,
                 stack=s.stack,
