@@ -41,7 +41,7 @@ from pokersim.request_handler.models import (
 )
 from pokersim.storage.persona_library import PersonaLibrary
 
-REBUY = 200  # chips a busted seat is topped up to for the next hand
+REBUY_BB = 100  # a busted seat is topped up to this many big blinds for the next hand
 HUMAN_NAME = "You"
 REFERENCE_CHART = "l3_solid"  # the chart the player's preflop choices are compared with
 
@@ -114,7 +114,12 @@ def _think_ms(bot: BotSeat, closeness: float, rng_value: float) -> int:
 
 
 def _setup(req: HandRequest) -> HandSetup:
-    setup = HandSetup(tuple(SeatEntry(s.seat, s.stack) for s in req.seats), button=req.button)
+    setup = HandSetup(
+        tuple(SeatEntry(s.seat, s.stack) for s in req.seats),
+        button=req.button,
+        small_blind=req.smallBlind,
+        big_blind=req.bigBlind,
+    )
     setup.validate()
     return setup
 
@@ -282,7 +287,8 @@ def _describe(
             wentToShowdown=result.went_to_showdown,
         )
         stacks = {
-            seat: (stack if stack > 0 else REBUY) for seat, stack in result.final_stacks.items()
+            seat: (stack if stack > 0 else REBUY_BB * req.bigBlind)
+            for seat, stack in result.final_stacks.items()
         }
         next_out = NextHandOut(
             handNumber=req.handNumber + 1,

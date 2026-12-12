@@ -48,7 +48,7 @@
   @keyframes flip { from { transform:rotateY(90deg); } to { transform:none; } }
   @keyframes pop { from { transform:translateX(-50%) scale(.6); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
   .card.peek { outline:2px dashed #7fb0e8; outline-offset:1px; }
-  body.debug .seat:not(.hero) { cursor:pointer; }
+  .seat:not(.hero) { cursor:pointer; }
   .status { color:var(--dim); } .hint { color:var(--dim); font-size:12px; }
   .plate { background:#0a140f; border:2px solid #24382d; border-radius:12px; padding:6px 8px; }
   .seat.acting .plate { border-color:var(--gold); box-shadow:0 0 14px #f2c14ecc; }
@@ -111,7 +111,7 @@
 <body>
 <header>
   <h1>Poker trainer</h1>
-  <span class="stat">$1/$2 &middot; 6-max</span>
+  <span class="stat">Stakes <select id="stakes" title="Blinds for this session (starts a new session)"></select> &middot; 6-max</span>
   <span class="stat">Hands <b id="hands">0</b></span>
   <span class="stat">Your stack <b id="herostack">-</b></span>
   <span class="stat">Session <b id="net">$0</b></span>
@@ -119,7 +119,7 @@
   <label class="stat"><input type="checkbox" id="sound" checked> Sound</label>
   <label class="stat">Speed <select id="speed"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value="0.45">Fast</option><option value="0">Instant</option></select></label>
   <button id="resetbtn" class="danger" title="Delete everything saved in this browser">Reset my data</button>
-  <button id="reportbtn" title="Report a bug or leave a comment">Report a bug</button>
+  <button id="reportbtn" title="Share feedback, ideas or problems">Provide Feedback</button>
   <button id="helpbtn" title="How this works">? Help</button>
   <button id="newsession">New session</button>
 </header>
@@ -131,7 +131,7 @@
     <ul>
       <li>You are the seat at the bottom. When it is your turn, buttons appear under the table: Fold, Check, Call, or a bet/raise with a slider and size shortcuts (1/3 pot, 2/3 pot, pot, all-in).</li>
       <li>Click the table to skip an animation. Click "Next hand" when a hand ends.</li>
-      <li>Blinds are $1/$2 and everyone starts with $200 (100 big blinds). "New session" resets all stacks.</li>
+      <li>Blinds default to $1/$2 and everyone starts with 100 big blinds ($200 at $1/$2). Pick other stakes from the Stakes menu at the top; stacks scale with the blinds. "New session" resets all stacks.</li>
     </ul>
     <h4>The numbers</h4>
     <dl>
@@ -146,7 +146,7 @@
     <h4>Things to try</h4>
     <ul>
       <li>The Coach panel shows your equity (chance to win) at each decision, what you need to call profitably, and how your preflop play compares with a solid player's chart. It is guidance, not a solver, and you can switch it off.</li>
-      <li>Turn on "Debug tools" in the side panel to peek at opponents' cards and see a short reason for each bot action. It is handy for learning why a bot played a hand that way. It is not available at a real table, so don't rely on it.</li>
+      <li>Click an opponent at the table (or tick "Show all opponents' cards" in the side panel) to peek at their cards. "Debug tools" also shows a short reason for each bot action. Both are handy for learning why a bot played a hand that way, but they are not available at a real table, so don't rely on them.</li>
       <li>"Reset my data" in the header deletes your saved session and settings from this browser.</li>
     </ul>
     <div class="foot"><button class="primary" id="ob-close">Got it, let's play</button></div>
@@ -154,11 +154,11 @@
 </div>
 <div class="overlay" id="report" role="dialog" aria-modal="true" aria-labelledby="rp-title" hidden>
   <form class="modal" id="rp-form">
-    <h2 id="rp-title">Report a bug or leave a comment</h2>
-    <p class="status">Tell us what happened or what you think. It goes straight to the people building this.</p>
+    <h2 id="rp-title">Provide Feedback</h2>
+    <p class="status">Tell us what you think: what works, what doesn't, or what you'd like to see. It goes straight to the people building this.</p>
     <div class="setup">
-      <select id="rp-kind" aria-label="Type"><option value="bug">Bug: something is broken</option><option value="comment">Comment or idea</option></select>
-      <textarea id="rp-message" rows="5" maxlength="2000" required placeholder="What happened? What did you expect?"></textarea>
+      <select id="rp-kind" aria-label="Type"><option value="comment">General feedback</option><option value="idea">Suggestion or idea</option><option value="bug">Something is broken</option></select>
+      <textarea id="rp-message" rows="5" maxlength="2000" required placeholder="What's on your mind?"></textarea>
       <input id="rp-contact" type="text" maxlength="200" placeholder="Email or name (optional, if you want a reply)">
       <label class="opt"><input type="checkbox" id="rp-context" checked> Attach the current table (seed, seats and actions) so the hand can be replayed</label>
     </div>
@@ -179,11 +179,11 @@
   <aside>
     <h3>Players</h3>
     <div class="setup" id="setup"></div>
-    <label class="opt"><input type="checkbox" id="debug"> Debug tools (peek at cards, bot reasons)</label>
+    <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
+    <div class="hint">Or click one opponent at the table to peek at just their cards.</div>
+    <label class="opt"><input type="checkbox" id="debug"> Debug tools (show why bots acted)</label>
     <div id="debugtools" hidden>
       <label class="opt"><input type="checkbox" id="reasons"> Show why bots acted</label>
-      <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
-      <div class="hint">You can also click one opponent to peek at their cards.</div>
     </div>
     <h3>Coach</h3>
     <label class="opt"><input type="checkbox" id="coach" checked> Show feedback on my decisions</label>
@@ -196,7 +196,9 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
-const START = 200;
+const STAKES = [[1, 2], [1, 3], [2, 5], [5, 5], [5, 10]];  // [small blind, big blind]
+const BUYIN_BB = 100;  // everyone starts with 100 big blinds
+const stakeOf = () => (session && session.blinds) || [1, 2];
 // Seat positions (percent of the table), hero (seat 0) at the bottom, clockwise.
 const POS = [[50, 92], [10, 70], [10, 24], [50, 9], [90, 24], [90, 70]];
 const BETPOS = [[50, 70], [26, 62], [26, 32], [50, 27], [74, 32], [74, 62]];
@@ -262,14 +264,15 @@ const actionSound = (kind, bet) => { if (kind === "fold" || kind === "muck") sou
 const sleep = (ms) => (skip || factor === 0 ? Promise.resolve() : new Promise((r) => setTimeout(r, ms * factor)));
 const animated = () => !skip && factor > 0;
 
-const DENOMS = [100, 25, 5, 1];
+const DENOMS = [100, 25, 5, 1];  // chip colours; values are scaled to the stakes in chipsEl
 // A stack of poker chips for an amount: one column per denomination, largest first.
 function chipsEl(amount, size) {
   const wrap = document.createElement("span"); wrap.className = "chips";
+  const unit = Math.ceil(stakeOf()[1] / 2);
   let left = amount;
   const step = size === "small" ? 3 : 4;
   for (const d of DENOMS) {
-    const n = Math.floor(left / d); left -= n * d;
+    const n = Math.floor(left / (d * unit)); left -= n * d * unit;
     if (!n) continue;
     const shown = Math.min(n, size === "small" ? 4 : 7);
     const col = document.createElement("span"); col.className = "col";
@@ -290,7 +293,7 @@ function cardEl(c, extra) {
 }
 
 async function api(path, body) {
-  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body && body.seats ? { smallBlind: stakeOf()[0], bigBlind: stakeOf()[1], ...body } : body) } : undefined);
   if (!r.ok) throw new Error((await r.text()) || r.status);
   return r.json();
 }
@@ -301,11 +304,13 @@ function seatsPayload() {
     : { seat: i, personaId: session.players[i - 1].style, name: session.players[i - 1].name, stack: session.stacks[i] }));
 }
 
-function newSession() {
+function newSession(blinds) {
   const chosen = session && session.pending ? clonePlayers(session.pending) : clonePlayers(DEFAULT_PLAYERS);
-  session = { seed: Math.floor(Math.random() * 1e9), handNumber: 0, button: 5, hands: 0, net: 0,
-    stacks: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, START])), players: chosen, pending: clonePlayers(chosen) };
+  const stake = blinds || stakeOf();
+  session = { seed: Math.floor(Math.random() * 1e9), handNumber: 0, button: 5, hands: 0, net: 0, blinds: stake,
+    stacks: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, BUYIN_BB * stake[1]])), players: chosen, pending: clonePlayers(chosen) };
   display = null;
+  renderStakes();
   renderSetup();
   startHand();
 }
@@ -332,7 +337,6 @@ async function step(action) {
 }
 
 function peekList() {
-  if (!$("debug").checked) return [];
   if ($("peekall").checked) return [1, 2, 3, 4, 5];
   return [...peekSeats].sort();
 }
@@ -349,7 +353,7 @@ async function peekRefresh() {
 }
 
 function togglePeek(seat) {
-  if (seat === view.hero || !$("debug").checked) return;
+  if (seat === view.hero) return;
   if (peekSeats.has(seat)) peekSeats.delete(seat); else peekSeats.add(seat);
   peekRefresh();
 }
@@ -596,7 +600,7 @@ function render(opts) {
         hole.appendChild(cardEl(card, (i === view.hero && d.faceUp && !display.flipped ? " flip" : "") + (peeked ? " peek" : "")));
       }
     }
-    if (i !== view.hero) { el.title = s.name + " (" + s.style + "): " + ($("debug").checked ? ": click to peek at their cards" : ""); el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
+    if (i !== view.hero) { el.title = s.name + " (" + s.style + "): click to peek at their cards"; el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
     const plate = document.createElement("div"); plate.className = "plate";
     plate.innerHTML = '<div class="name">' + s.name + (s.isButton ? '<span class="dealer">D</span>' : "") + '</div><div class="meta">' + s.position + '</div><div class="stack">$' + d.stack + (d.allIn ? " all-in" : "") + "</div>";
     el.appendChild(hole); el.appendChild(plate);
@@ -748,6 +752,17 @@ function renderSetup() {
   const note = document.createElement("div"); note.id = "setupnote"; note.className = "hint"; box.appendChild(note); renderSetupNote();
 }
 
+function renderStakes() {
+  const sel = $("stakes"); sel.innerHTML = "";
+  const cur = stakeOf();
+  STAKES.forEach(([sb, bb]) => { const o = document.createElement("option"); o.value = sb + "/" + bb; o.textContent = "$" + sb + "/$" + bb; if (sb === cur[0] && bb === cur[1]) o.selected = true; sel.appendChild(o); });
+}
+$("stakes").onchange = () => {
+  const [sb, bb] = $("stakes").value.split("/").map(Number);
+  if (confirm("Switch to $" + sb + "/$" + bb + "? This starts a new session with fresh stacks of $" + BUYIN_BB * bb + ".")) newSession([sb, bb]);
+  else renderStakes();
+};
+
 function renderSetupNote() {
   const note = $("setupnote"); if (!note) return;
   const changed = session.pending.some((p, i) => p.name !== session.players[i].name || p.style !== session.players[i].style);
@@ -758,12 +773,11 @@ $("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset
 function applyDebug() {
   const on = $("debug").checked;
   $("debugtools").hidden = !on;
-  if (!on) peekSeats = new Set();
   document.body.classList.toggle("debug", on);
 }
 $("debug").onchange = () => {
   try { localStorage.setItem("pokersim-debug", $("debug").checked ? "1" : "0"); } catch (e) { /* ignore */ }
-  applyDebug(); if (view && display) { renderLog(); peekRefresh(); }
+  applyDebug(); if (view && display) renderLog();
 };
 const SAVED_KEYS = ["pokersim", "pokersim-sound", "pokersim-speed", "pokersim-debug", "pokersim-coach", "pokersim-onboarded"];
 $("resetbtn").onclick = () => {
@@ -796,13 +810,13 @@ $("ob-close").onclick = closeOnboarding;
 $("onboarding").onclick = (ev) => { if (ev.target === $("onboarding")) closeOnboarding(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("onboarding").hidden) closeOnboarding(); });
 
-// ---- bug reports and comments ---------------------------------------------------------------------
+// ---- feedback ---------------------------------------------------------------------
 let lastError = null;
 window.addEventListener("error", (ev) => { lastError = String(ev.message || ev.error); });
 window.addEventListener("unhandledrejection", (ev) => { lastError = String(ev.reason); });
 function tableContext() {
   if (!session) return {};
-  return { seed: session.seed, handNumber: session.handNumber, button: session.button, stacks: session.stacks,
+  return { seed: session.seed, handNumber: session.handNumber, button: session.button, stacks: session.stacks, blinds: session.blinds,
     players: session.players, actions, handsPlayed: session.hands, lastError,
     screen: window.innerWidth + "x" + window.innerHeight };
 }
@@ -819,7 +833,7 @@ $("rp-form").onsubmit = async (ev) => {
   try {
     await api("/api/report", body);
     $("rp-message").value = ""; closeReport();
-    $("banner").hidden = false; $("banner").textContent = "Thanks, your report was sent.";
+    $("banner").hidden = false; $("banner").textContent = "Thanks, your feedback was sent.";
   } catch (e) {
     $("rp-status").textContent = "Could not send it (" + e.message + "). Please try again."; $("rp-send").disabled = false;
   }
@@ -845,6 +859,8 @@ $("rp-form").onsubmit = async (ev) => {
       session.players = (session.opponents || DEFAULT_PLAYERS.map((p) => p.style)).map((st, i) => ({ name: DEFAULT_PLAYERS[i].name, style: st }));
       session.pending = clonePlayers(session.players);
     }
+    if (!session.blinds) session.blinds = [1, 2];  // a session saved before stakes could be chosen
+    renderStakes();
     renderSetup();
     await step(null);
   } else { newSession(); }

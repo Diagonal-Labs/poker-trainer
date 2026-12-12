@@ -326,3 +326,33 @@ def test_firestore_report_store_round_trips() -> None:
     )
     store.add(report)
     assert store.list() == [report]
+
+
+@pytest.mark.parametrize(("small", "big"), [(1, 3), (2, 5), (5, 5), (5, 10)])
+def test_other_stakes_post_blinds_and_scale_the_rebuy(small: int, big: int) -> None:
+    client = TestClient(create_app())
+    stacks = {i: 100 * big for i in range(6)}
+    body = {
+        "seed": 5,
+        "handNumber": 0,
+        "button": 5,
+        "seats": _seats(stacks),
+        "actions": [],
+        "smallBlind": small,
+        "bigBlind": big,
+    }
+    view = client.post("/api/hand", json=body).json()
+    posted = sorted(s["bet"] for s in view["before"]["seats"] if s["bet"])
+    assert posted == sorted([small, big])
+    assert view["legal"]["minRaiseTo"] >= 2 * big or view["legal"]["kinds"] == ["fold", "call"]
+
+
+def test_a_small_blind_above_the_big_blind_is_rejected() -> None:
+    client = TestClient(create_app())
+    body = {"seed": 1, "handNumber": 0, "button": 5, "seats": _seats(), "smallBlind": 5}
+    assert client.post("/api/hand", json=body).status_code == 422
+
+
+def test_feedback_accepts_an_idea() -> None:
+    client = TestClient(create_app(report_store=MemoryReportStore()))
+    assert client.post("/api/report", json={"kind": "idea", "message": "x"}).status_code == 201

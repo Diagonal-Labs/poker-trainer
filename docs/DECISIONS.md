@@ -273,3 +273,10 @@ needed, and (b) preflop only, a comparison with a reference chart (`REFERENCE_CH
 hand, "mixed" from 10% to 50%, otherwise "off". The pending decision gets equity but no chart answer, so the page
 never reveals the chart before the player acts. Postflop there is no verdict yet, only numbers. A true GTO
 comparison would need a solver and is out of scope.
+
+## Peeking is visible again; stakes are selectable; feedback replaces bug reports
+Peeking at opponents' cards (click a seat, or "Show all opponents' cards") no longer sits behind the debug toggle,
+because testers could not find it. Only the "why bots acted" reasons stay under "Debug tools". The request carries
+`smallBlind` and `bigBlind` (default 1/2). The page offers $1/$2, $1/$3, $2/$5, $5/$5 and $5/$10; everyone starts
+with 100 big blinds and a busted seat is topped back up to 100 big blinds. Changing stakes starts a new session.
+The report form is now "Provide Feedback" with kinds comment (default), idea and bug; old stored reports stay valid.

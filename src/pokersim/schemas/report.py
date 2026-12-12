@@ -1,4 +1,4 @@
-"""A tester's bug report or comment, as submitted and as stored."""
+"""A tester's feedback, as submitted and as stored."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ class ReportIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["bug", "comment"] = "bug"
+    kind: Literal["bug", "comment", "idea"] = "comment"
     message: str = Field(min_length=1, max_length=2000)
     contact: str | None = Field(default=None, max_length=200)  # optional, so we can reply
     context: dict[str, Any] = {}

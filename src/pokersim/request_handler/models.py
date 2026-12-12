@@ -31,6 +31,8 @@ class HandRequest(_Model):
     button: int
     seats: list[SeatIn] = Field(min_length=2, max_length=10)
     actions: list[ActionIn] = []
+    smallBlind: int = Field(default=1, gt=0, le=1000)
+    bigBlind: int = Field(default=2, gt=0, le=1000)
     peek: list[int] = []  # seats whose hole cards the player asks to see (a training aid)
     seen: int | None = Field(default=None, ge=0)  # actions the page already shows; default all
 
@@ -38,6 +40,8 @@ class HandRequest(_Model):
     def _one_human(self) -> HandRequest:
         if sum(1 for s in self.seats if s.personaId is None) != 1:
             raise ValueError("exactly one seat must be the human (personaId null)")
+        if self.smallBlind > self.bigBlind:
+            raise ValueError("the small blind cannot be larger than the big blind")
         return self
 
 
