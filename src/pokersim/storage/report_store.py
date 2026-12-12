@@ -3,6 +3,7 @@ implementation can replace the file one without touching the request handler."""
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -54,13 +55,12 @@ class FirestoreReportStore:
 
     def __init__(self, collection: str = "reports", client: Any = None) -> None:
         self.collection = collection
-        self._client = client
+        self._client: Any = client
 
     def _reports(self) -> Any:
         if self._client is None:
-            from google.cloud import firestore  # pyright: ignore[reportUnknownVariableType]
-
-            self._client = firestore.Client()
+            # Loaded by name: the library is an optional extra, absent from the dev environment.
+            self._client = importlib.import_module("google.cloud.firestore").Client()
         return self._client.collection(self.collection)
 
     def add(self, report: Report) -> None:
