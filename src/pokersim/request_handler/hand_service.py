@@ -14,7 +14,6 @@ from pokersim.decision_engine.bot_factory import make_bot
 from pokersim.decision_engine.bot_seat import BotSeat
 from pokersim.decision_engine.equity import EquityModel
 from pokersim.decision_engine.feedback import HeroFeedback, hero_feedback
-from pokersim.decision_engine.preflop import ChartPolicy
 from pokersim.decision_engine.presets import Tuning
 from pokersim.game_engine.game import (
     decision_context,
@@ -43,7 +42,6 @@ from pokersim.storage.persona_library import PersonaLibrary
 
 REBUY_BB = 100  # a busted seat is topped up to this many big blinds for the next hand
 HUMAN_NAME = "You"
-REFERENCE_CHART = "l3_solid"  # the chart the player's preflop choices are compared with
 
 
 class _World:
@@ -57,7 +55,7 @@ class _World:
         self.tuning = Tuning.from_data(self.presets, scales)
         self.looseness_scale = scales["looseness"]["classesPerUnit"]
         self.model = EquityModel(self.ranking)  # its cache is pure, so sharing it is safe
-        self.reference = ChartPolicy(self.library.chart(REFERENCE_CHART), self.ranking)
+        self.reference = self.library.coach_reference()  # solver ranges the coach compares with
 
     def bot(self, persona_id: str) -> BotSeat:
         persona = self.library.persona(persona_id)
@@ -330,6 +328,8 @@ def _feedback_out(f: HeroFeedback) -> FeedbackOut:
         chart=ChartCheckOut(
             spot=chart.spot,
             position=chart.position,
+            villain=chart.villain,
+            depth=chart.depth,
             hand=chart.hand,
             chosen=chart.chosen,
             probabilities=chart.probabilities,
@@ -337,4 +337,5 @@ def _feedback_out(f: HeroFeedback) -> FeedbackOut:
         )
         if chart
         else None,
+        chartGap=f.chart_gap,
     )

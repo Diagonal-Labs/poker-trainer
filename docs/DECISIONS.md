@@ -286,3 +286,13 @@ The preflop reference chart is heuristic (hand ranking, position adjustment, tun
 output, and it ignores stack depth, raise size and number of callers. Postflop the coach gives equity and pot odds
 only. The panel text, the intro bullet and the verdict labels now say so, so testers do not read "In line with the
 chart" as "correct play". Solver-based preflop charts are the next slice.
+
+## The coach's preflop reference is our own solver output, by stack depth (PR: solver preflop charts)
+The coach no longer compares against `l3_solid` (heuristic, one stack depth, no raiser position). It reads
+`data/coach/preflop_solver.json`, computed by `tools/solve_preflop.py` (CFR+ over a six-seat preflop tree with an
+equity-realisation model) at 20, 40, 70, 100 and 150 big blinds, keyed by spot, hero position and the raiser's
+position. We computed it ourselves instead of bundling third-party ranges because none had a verifiable origin
+and licence. Spots the model does not cover (limped, multiway, odd sizes, other table sizes, short stacks) get an
+explicit "no reference" note instead of a verdict. The bots keep their own persona charts; nothing in
+`data/charts` changed. The output is committed and checked for shape and sanity rather than regenerated in tests,
+because a rerun takes about 30 minutes. Details and weaknesses are in `docs/coach_charts.md`.

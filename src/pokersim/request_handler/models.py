@@ -109,10 +109,12 @@ class NextHandOut(_Model):
 
 class ChartCheckOut(_Model):
     spot: str  # open, vs_limp, vs_raise, vs_3bet or vs_4bet
-    position: str
+    position: str  # UTG, HJ, CO, BTN, SB or BB
+    villain: str | None  # position of the raiser (or limper) being faced
+    depth: int  # solved stack depth in big blinds the reference comes from
     hand: str  # hand class such as AKo
-    chosen: str  # the chart's name for what the player did
-    probabilities: dict[str, float]  # the reference chart's mix for this hand, fold included
+    chosen: str  # the reference's name for what the player did
+    probabilities: dict[str, float]  # the solver reference's mix for this hand, fold included
     verdict: Literal["good", "mixed", "off"]
 
 
@@ -129,6 +131,7 @@ class FeedbackOut(_Model):
     requiredEquity: float | None
     action: ActionIn | None  # None while the decision is pending (no chart verdict is given yet)
     chart: ChartCheckOut | None = None
+    chartGap: str | None = None  # why there is no preflop reference for this spot
 
 
 class HandResponse(_Model):

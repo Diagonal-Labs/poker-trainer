@@ -1,24 +1,21 @@
-"""Feedback on the human's decisions: equity against likely ranges, and a preflop chart check.
+"""Feedback on the human's decisions: equity against likely ranges, and a preflop reference check.
 
-This is a coach, not a solver. Equity is estimated against the same range model the bots use (what
-an opponent's actions so far suggest they hold), never their real cards. The preflop check compares
-the player's action with a reference chart; a mixed spot (the chart plays two actions) is reported
-as mixed rather than wrong. Pure functions: no files, no global randomness.
+Equity is estimated against the same range model the bots use (what an opponent's actions so far
+suggest they hold), never their real cards. The preflop check compares the player's action with
+ranges computed offline by tools/solve_preflop.py for the effective stack depth (see
+solver_reference.py for the spots it covers; elsewhere there is no verdict). A mixed spot is
+reported as mixed rather than wrong. Pure functions: no files, no global randomness.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from pokersim.decision_engine.decision_state import build_state
 from pokersim.decision_engine.equity import EquityModel
-from pokersim.decision_engine.preflop import (
-    SPOT_ACTIONS,
-    ChartPolicy,
-    action_probabilities,
-    hand_class,
-)
-from pokersim.decision_engine.spot import find_spot
+from pokersim.decision_engine.preflop import SPOT_ACTIONS
+from pokersim.decision_engine.solver_reference import Gap, find_reference
 from pokersim.game_engine.rules import Action
 from pokersim.game_engine.seats import DecisionContext
 
@@ -30,10 +27,12 @@ MIXED_AT_LEAST = 0.1  # the chart plays it sometimes
 @dataclass(frozen=True)
 class ChartCheck:
     spot: str
-    position: str
+    position: str  # UTG, HJ, CO, BTN, SB or BB
+    villain: str | None  # position of the raiser (or limper) being faced
+    depth: int  # the solved stack depth, in big blinds, the reference comes from
     hand: str
-    chosen: str  # the chart's name for what the player did: raise, 3bet, call, limp or fold
-    probabilities: dict[str, float]  # the chart's mix for this hand, fold included
+    chosen: str  # the reference's name for what the player did: raise, 3bet, call, limp or fold
+    probabilities: dict[str, float]  # the reference mix for this hand, fold included
     verdict: str  # "good", "mixed" or "off"
 
 
@@ -51,6 +50,7 @@ class HeroFeedback:
     )  # equity needed for a call to break even; None when nothing to call
     action: Action | None  # None while the decision is still pending
     chart: ChartCheck | None  # preflop only, and only once the player has acted
+    chart_gap: str | None = None  # why there is no reference for this preflop spot, if so
 
 
 def chart_name(spot: str, kind: str) -> str:
@@ -63,24 +63,22 @@ def chart_name(spot: str, kind: str) -> str:
     return "fold"
 
 
-def check_chart(ctx: DecisionContext, action: Action, policy: ChartPolicy) -> ChartCheck | None:
-    info = find_spot(ctx)
-    try:
-        index = policy.rule_index(info.spot, info.position_group)
-    except (ValueError, KeyError):
-        return None  # the reference chart has nothing for this spot
-    hand = hand_class(ctx.hole_cards)
-    probs = action_probabilities(
-        policy.stated(info.spot, index, hand), SPOT_ACTIONS[info.spot], 1.0
-    )
-    chosen = chart_name(info.spot, action.kind)
-    share = probs.get(chosen, 0.0)
+def check_chart(
+    ctx: DecisionContext, action: Action, reference: dict[str, Any]
+) -> ChartCheck | Gap:
+    ref = find_reference(ctx, reference)
+    if isinstance(ref, Gap):
+        return ref
+    chosen = chart_name(ref.spot, action.kind)
+    share = ref.probabilities.get(chosen, 0.0)
     verdict = "good" if share >= GOOD_AT_LEAST else "mixed" if share >= MIXED_AT_LEAST else "off"
-    return ChartCheck(info.spot, info.position_group, hand, chosen, probs, verdict)
+    return ChartCheck(
+        ref.spot, ref.hero, ref.villain, ref.depth, ref.hand, chosen, ref.probabilities, verdict
+    )
 
 
 def hero_feedback(
-    ctx: DecisionContext, action: Action | None, model: EquityModel, policy: ChartPolicy
+    ctx: DecisionContext, action: Action | None, model: EquityModel, reference: dict[str, Any]
 ) -> HeroFeedback:
     """Feedback for one decision of the human. ``action`` is None while they have yet to act."""
     state = build_state(ctx)
@@ -88,8 +86,13 @@ def hero_feedback(
     equity = model.equity(state.hole, state.board, buckets, SAMPLES) if buckets else 1.0
     required = state.to_call / (state.pot + state.to_call) if state.to_call > 0 else None
     chart = None
+    gap = None
     if action is not None and state.street == "preflop":
-        chart = check_chart(ctx, action, policy)
+        checked = check_chart(ctx, action, reference)
+        if isinstance(checked, Gap):
+            gap = checked.reason
+        else:
+            chart = checked
     return HeroFeedback(
         street=state.street,
         hole=state.hole,
@@ -101,4 +104,5 @@ def hero_feedback(
         required_equity=required,
         action=action,
         chart=chart,
+        chart_gap=gap,
     )

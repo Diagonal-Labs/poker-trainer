@@ -145,7 +145,7 @@
     <dl id="ob-personas"></dl>
     <h4>Things to try</h4>
     <ul>
-      <li>The Coach panel shows your equity (chance to win) at each decision, what you need to call profitably, and how your preflop play compares with a simple reference chart. It is a rough baseline, not a solver and not GTO, and it does not give postflop or bet-size advice. You can switch it off.</li>
+      <li>The Coach panel shows your equity (chance to win) at each decision, what you need to call profitably, and how your preflop play compares with solver-computed reference ranges for your stack depth. The reference is an approximation of GTO for common heads-up spots, not a full solution, and the coach gives no postflop or bet-size advice. You can switch it off.</li>
       <li>Click an opponent at the table (or tick "Show all opponents' cards" in the side panel) to peek at their cards. "Debug tools" also shows a short reason for each bot action. Both are handy for learning why a bot played a hand that way, but they are not available at a real table, so don't rely on them.</li>
       <li>"Reset my data" in the header deletes your saved session and settings from this browser.</li>
     </ul>
@@ -636,9 +636,10 @@ function describe(e) {
 }
 
 // ---- coach: equity at each decision, and the preflop action against a reference chart ----------------
-const POSNAME = { early: "early position", middle: "middle position", cutoff: "the cutoff", button: "the button", sb: "the small blind", bb: "the big blind" };
+const POSNAME = { UTG: "under the gun", HJ: "the hijack", CO: "the cutoff", BTN: "the button", SB: "the small blind", BB: "the big blind" };
 const SPOTNAME = { open: "an unopened pot", vs_limp: "a limp", vs_raise: "a raise", vs_3bet: "a 3-bet", vs_4bet: "a 4-bet" };
-const VERDICT = { good: "Matches the baseline chart", mixed: "Borderline: the baseline chart plays it this way only sometimes", off: "Differs from the baseline chart" };
+const VILLAIN = { UTG: "under the gun", HJ: "the hijack", CO: "the cutoff", BTN: "the button", SB: "the small blind", BB: "the big blind" };
+const VERDICT = { good: "Matches the solver reference", mixed: "Borderline: the solver reference plays it this way only sometimes", off: "Differs from the solver reference" };
 const fmtCards = (cs) => cs.map((c) => (c[0] === "T" ? "10" : c[0]) + SUITS[c[1]]).join(" ");
 const pct = (x) => Math.round(x * 100) + "%";
 function actionWord(a) { return a.kind === "bet" || a.kind === "raise" ? a.kind + " to $" + a.amount : a.kind; }
@@ -658,7 +659,10 @@ function coachItem(f) {
   if (f.chart) {
     const mix = Object.entries(f.chart.probabilities).filter(([, p]) => p > 0.004).sort((a, b) => b[1] - a[1]).map(([k, p]) => k + " " + pct(p)).join(", ");
     add("", VERDICT[f.chart.verdict] + ".");
-    add("small", "Baseline chart (approximate, not solver-based) for " + f.chart.hand + " from " + POSNAME[f.chart.position] + " facing " + SPOTNAME[f.chart.spot] + ": " + mix + ".");
+    const from = f.chart.villain && f.chart.spot !== "open" ? " from " + VILLAIN[f.chart.villain] : "";
+    add("small", "Reference for " + f.chart.hand + " from " + POSNAME[f.chart.position] + " facing " + SPOTNAME[f.chart.spot] + from + ", about " + f.chart.depth + " big blinds deep: " + mix + ".");
+  } else if (f.chartGap) {
+    add("small", "No preflop reference for this spot: " + f.chartGap + ".");
   }
   const need = f.requiredEquity === null ? "" : "; needs " + pct(f.requiredEquity) + " to call profitably";
   add("small", "Equity about " + pct(f.equity) + " against " + f.opponents + (f.opponents === 1 ? " opponent" : " opponents") + need + ".");
@@ -672,7 +676,7 @@ function renderCoach() {
   for (const f of list) box.appendChild(coachItem(f));
   if (list.length) {
     const note = document.createElement("div"); note.className = "hint";
-    note.textContent = "Equity is an estimate against the hands each opponent's actions suggest, not their real cards. The preflop baseline is an approximate tight-aggressive chart, not solver output or GTO. It ignores stack depth, raise size and how many players called. Postflop, the coach shows only equity and pot odds, with no advice on the best action or bet size.";
+    note.textContent = "Equity is an estimate against the hands each opponent's actions suggest, not their real cards. The preflop reference comes from our own simplified solver (six-handed, heads-up pots, fixed raise sizes), picked by stack depth. It is close to, but not, a full GTO solution, and it does not grade your raise size. Postflop, the coach shows only equity and pot odds, with no advice on the best action or bet size.";
     box.appendChild(note);
   }
 }
