@@ -1,9 +1,13 @@
 """API smoke test."""
 
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from pokersim import __version__
 from pokersim.request_handler.app import create_app
+from pokersim.storage.report_store import JsonlReportStore, MemoryReportStore
 
 
 def test_health() -> None:
@@ -195,3 +199,66 @@ def test_seats_show_the_chosen_names_and_keep_the_style_separate() -> None:
     seats[1]["personaId"] = "nit"
     swapped = client.post("/api/hand", json={**body, "seats": seats}).json()
     assert swapped["seats"][1]["name"] == "Walt" and swapped["seats"][1]["style"] == "Nit"
+
+
+def test_a_report_is_stored_with_server_details() -> None:
+    store = MemoryReportStore()
+    client = TestClient(create_app(report_store=store))
+    body = {
+        "kind": "bug",
+        "message": "  Stuck after the flop  ",
+        "context": {"seed": 5, "actions": []},
+    }
+    response = client.post("/api/report", json=body, headers={"user-agent": "test-browser"})
+    assert response.status_code == 201
+    [saved] = store.list()
+    assert saved.id == response.json()["id"]
+    assert saved.message == "Stuck after the flop"
+    assert saved.context["seed"] == 5
+    assert saved.userAgent == "test-browser"
+    assert saved.version == __version__
+
+
+def test_bad_reports_are_rejected() -> None:
+    store = MemoryReportStore()
+    client = TestClient(create_app(report_store=store))
+    for body in (
+        {"message": ""},
+        {"message": "   "},
+        {"message": "x" * 2001},
+        {"message": "hi", "kind": "spam"},
+        {"message": "hi", "context": {"blob": "x" * 30_000}},
+        {"message": "hi", "extra": 1},
+    ):
+        assert client.post("/api/report", json=body).status_code == 422, body
+    assert store.list() == []
+
+
+def test_the_file_store_round_trips_and_survives_a_missing_folder(tmp_path: Path) -> None:
+    path = tmp_path / "deep" / "reports.jsonl"
+    client = TestClient(create_app(report_store=JsonlReportStore(path)))
+    client.post("/api/report", json={"message": "one", "kind": "comment"})
+    client.post("/api/report", json={"message": "two"})
+    assert [r.message for r in JsonlReportStore(path).list()] == ["one", "two"]
+    assert JsonlReportStore(tmp_path / "none.jsonl").list() == []
+
+
+def test_an_unexpected_error_is_logged_and_hidden_from_the_page(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    app = create_app(report_store=MemoryReportStore())
+
+    @app.get("/boom")
+    def boom() -> None:  # pyright: ignore[reportUnusedFunction]
+        raise RuntimeError("secret detail")
+
+    response = TestClient(app, raise_server_exceptions=False).get("/boom")
+    assert response.status_code == 500
+    assert "secret detail" not in response.text
+    assert any("unhandled error on GET /boom" in r.message and r.exc_info for r in caplog.records)
+
+
+def test_the_page_has_a_report_button() -> None:
+    page = TestClient(create_app()).get("/").text
+    for needle in ('id="reportbtn"', 'id="rp-form"', "/api/report"):
+        assert needle in page

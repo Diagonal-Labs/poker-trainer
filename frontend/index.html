@@ -85,6 +85,7 @@
   .modal h2 { margin:0 0 4px; font-size:20px; } .modal h4 { margin:16px 0 4px; color:var(--gold); font-size:13px; text-transform:uppercase; letter-spacing:.05em; }
   .modal p, .modal ul { margin:4px 0; color:var(--ink); } .modal ul { padding-left:18px; } .modal li { margin:3px 0; }
   .modal dt { font-weight:600; margin-top:6px; } .modal dd { margin:0; color:var(--dim); }
+  .modal textarea, .modal input[type=text], .modal select { width:100%; background:#10231a; color:var(--ink); border:1px solid #2f5b43; border-radius:8px; padding:8px; font:inherit; }
   .modal .foot { display:flex; justify-content:flex-end; margin-top:16px; }
 </style>
 </head>
@@ -98,6 +99,7 @@
   <span style="flex:1"></span>
   <label class="stat"><input type="checkbox" id="sound" checked> Sound</label>
   <label class="stat">Speed <select id="speed"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value="0.45">Fast</option><option value="0">Instant</option></select></label>
+  <button id="reportbtn" title="Report a bug or leave a comment">Report a bug</button>
   <button id="helpbtn" title="How this works">? Help</button>
   <button id="newsession">New session</button>
 </header>
@@ -128,6 +130,20 @@
     </ul>
     <div class="foot"><button class="primary" id="ob-close">Got it, let's play</button></div>
   </div>
+</div>
+<div class="overlay" id="report" role="dialog" aria-modal="true" aria-labelledby="rp-title" hidden>
+  <form class="modal" id="rp-form">
+    <h2 id="rp-title">Report a bug or leave a comment</h2>
+    <p class="status">Tell us what happened or what you think. It goes straight to the people building this.</p>
+    <div class="setup">
+      <select id="rp-kind" aria-label="Type"><option value="bug">Bug: something is broken</option><option value="comment">Comment or idea</option></select>
+      <textarea id="rp-message" rows="5" maxlength="2000" required placeholder="What happened? What did you expect?"></textarea>
+      <input id="rp-contact" type="text" maxlength="200" placeholder="Email or name (optional, if you want a reply)">
+      <label class="opt"><input type="checkbox" id="rp-context" checked> Attach the current table (seed, seats and actions) so the hand can be replayed</label>
+    </div>
+    <div class="hint" id="rp-status"></div>
+    <div class="foot"><button type="button" id="rp-cancel">Cancel</button>&nbsp;<button type="submit" class="primary" id="rp-send">Send</button></div>
+  </form>
 </div>
 <main>
   <section>
@@ -688,6 +704,35 @@ $("helpbtn").onclick = showOnboarding;
 $("ob-close").onclick = closeOnboarding;
 $("onboarding").onclick = (ev) => { if (ev.target === $("onboarding")) closeOnboarding(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("onboarding").hidden) closeOnboarding(); });
+
+// ---- bug reports and comments ---------------------------------------------------------------------
+let lastError = null;
+window.addEventListener("error", (ev) => { lastError = String(ev.message || ev.error); });
+window.addEventListener("unhandledrejection", (ev) => { lastError = String(ev.reason); });
+function tableContext() {
+  if (!session) return {};
+  return { seed: session.seed, handNumber: session.handNumber, button: session.button, stacks: session.stacks,
+    players: session.players, actions, handsPlayed: session.hands, lastError,
+    screen: window.innerWidth + "x" + window.innerHeight };
+}
+function openReport() { $("rp-status").textContent = ""; $("rp-send").disabled = false; $("report").hidden = false; $("rp-message").focus(); }
+function closeReport() { $("report").hidden = true; }
+$("reportbtn").onclick = openReport;
+$("rp-cancel").onclick = closeReport;
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("report").hidden) closeReport(); });
+$("rp-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const body = { kind: $("rp-kind").value, message: $("rp-message").value, context: $("rp-context").checked ? tableContext() : {} };
+  const contact = $("rp-contact").value.trim(); if (contact) body.contact = contact;
+  $("rp-send").disabled = true; $("rp-status").textContent = "Sending...";
+  try {
+    await api("/api/report", body);
+    $("rp-message").value = ""; closeReport();
+    $("banner").hidden = false; $("banner").textContent = "Thanks, your report was sent.";
+  } catch (e) {
+    $("rp-status").textContent = "Could not send it (" + e.message + "). Please try again."; $("rp-send").disabled = false;
+  }
+};
 
 (async function init() {
   try { const sd = localStorage.getItem("pokersim-sound"); if (sd !== null) $("sound").checked = sd === "1"; } catch (e) { /* ignore */ }

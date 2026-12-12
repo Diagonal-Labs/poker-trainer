@@ -246,3 +246,10 @@ The page treated any response with `seen === 0` as a new hand. When the human is
 no action exists yet, so their own action is also sent with `seen` 0 and the cards were dealt again.
 A hand is now new only when nothing is drawn for it yet (`display` missing or from another hand).
 `tools/check_no_redeal.py` reproduces it in a browser (needs Playwright; not part of `make check`).
+
+## Tester reports go behind a ReportStore interface (PR: bug report button)
+Reports are saved through the `ReportStore` protocol (storage/report_store.py). The default is a JSONL file
+(`POKERSIM_REPORTS_PATH`, default `var/reports.jsonl`), and every report is also written to the log, because
+Cloud Run has no persistent disk and the log is the durable copy there. A Firestore store can implement the same
+two methods later. Each report can attach the table context (seed, seats, actions), which is enough to replay
+the hand since the engine is deterministic.
