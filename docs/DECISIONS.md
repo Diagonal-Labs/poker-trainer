@@ -280,3 +280,9 @@ because testers could not find it. Only the "why bots acted" reasons stay under 
 `smallBlind` and `bigBlind` (default 1/2). The page offers $1/$2, $1/$3, $2/$5, $5/$5 and $5/$10; everyone starts
 with 100 big blinds and a busted seat is topped back up to 100 big blinds. Changing stakes starts a new session.
 The report form is now "Provide Feedback" with kinds comment (default), idea and bug; old stored reports stay valid.
+
+## Coach panel wording says "approximate baseline" (PR: coach wording)
+The preflop reference chart is heuristic (hand ranking, position adjustment, tuned to about 23% VPIP), not solver
+output, and it ignores stack depth, raise size and number of callers. Postflop the coach gives equity and pot odds
+only. The panel text, the intro bullet and the verdict labels now say so, so testers do not read "In line with the
+chart" as "correct play". Solver-based preflop charts are the next slice.
