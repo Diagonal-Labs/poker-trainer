@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 import os
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 
 from pokersim import __version__
 from pokersim.request_handler import hand_service
 from pokersim.request_handler.models import HandRequest, HandResponse
+from pokersim.schemas.report import Report, ReportIn
+from pokersim.storage.report_store import JsonlReportStore, ReportStore
+
+log = logging.getLogger("pokersim")
 
 
 def _project_root() -> Path:
@@ -29,8 +36,26 @@ DATA = ROOT / "data"
 FRONTEND = ROOT / "frontend"
 
 
-def create_app(data_dir: Path = DATA, frontend_dir: Path = FRONTEND) -> FastAPI:
+def _default_report_store() -> ReportStore:
+    return JsonlReportStore(
+        Path(os.environ.get("POKERSIM_REPORTS_PATH", ROOT / "var" / "reports.jsonl"))
+    )
+
+
+def create_app(
+    data_dir: Path = DATA,
+    frontend_dir: Path = FRONTEND,
+    report_store: ReportStore | None = None,
+) -> FastAPI:
     app = FastAPI(title="pokersim", version=__version__)
+    reports = report_store if report_store is not None else _default_report_store()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+
+    @app.exception_handler(Exception)
+    async def unhandled(request: Request, exc: Exception) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        # Log the traceback (Cloud Run collects stdout/stderr) and give the page a short message.
+        log.error("unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
+        return JSONResponse({"detail": "Something went wrong on the server."}, status_code=500)
 
     @app.get("/health")
     def health() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
@@ -47,6 +72,24 @@ def create_app(data_dir: Path = DATA, frontend_dir: Path = FRONTEND) -> FastAPI:
             return hand_service.play(request, data_dir)
         except (ValueError, KeyError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/report", status_code=201)
+    def report(body: ReportIn, request: Request) -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+        """Save a tester's bug report or comment."""
+        stored = Report(
+            **body.model_dump(),
+            id=uuid.uuid4().hex[:12],
+            receivedAt=datetime.now(UTC),
+            userAgent=(request.headers.get("user-agent") or "")[:300] or None,
+            version=__version__,
+        )
+        # Always log it too: on hosts without a persistent disk the log is the durable copy.
+        log.warning("tester report %s", stored.model_dump_json())
+        try:
+            reports.add(stored)
+        except OSError:
+            log.exception("could not store report %s", stored.id)
+        return {"id": stored.id}
 
     @app.get("/")
     def index() -> FileResponse:  # pyright: ignore[reportUnusedFunction]
