@@ -13,13 +13,23 @@ from pathlib import Path
 from pokersim.decision_engine.bot_factory import make_bot
 from pokersim.decision_engine.bot_seat import BotSeat
 from pokersim.decision_engine.equity import EquityModel
+from pokersim.decision_engine.feedback import HeroFeedback, hero_feedback
+from pokersim.decision_engine.preflop import ChartPolicy
 from pokersim.decision_engine.presets import Tuning
-from pokersim.game_engine.game import derive_rng, next_button, run_until_human_turn, start_hand
+from pokersim.game_engine.game import (
+    decision_context,
+    derive_rng,
+    next_button,
+    run_until_human_turn,
+    start_hand,
+)
 from pokersim.game_engine.rules import Action, HandSetup, IllegalAction, RulesHand, SeatEntry
 from pokersim.game_engine.seats import HumanSeat, Seat
 from pokersim.request_handler.models import (
     ActionIn,
+    ChartCheckOut,
     EventOut,
+    FeedbackOut,
     HandRequest,
     HandResponse,
     LegalOut,
@@ -33,6 +43,7 @@ from pokersim.storage.persona_library import PersonaLibrary
 
 REBUY = 200  # chips a busted seat is topped up to for the next hand
 HUMAN_NAME = "You"
+REFERENCE_CHART = "l3_solid"  # the chart the player's preflop choices are compared with
 
 
 class _World:
@@ -46,6 +57,7 @@ class _World:
         self.tuning = Tuning.from_data(self.presets, scales)
         self.looseness_scale = scales["looseness"]["classesPerUnit"]
         self.model = EquityModel(self.ranking)  # its cache is pure, so sharing it is safe
+        self.reference = ChartPolicy(self.library.chart(REFERENCE_CHART), self.ranking)
 
     def bot(self, persona_id: str) -> BotSeat:
         persona = self.library.persona(persona_id)
@@ -121,10 +133,14 @@ def play(req: HandRequest, data_dir: Path) -> HandResponse:
     tables: dict[int, TableOut] = {}  # event index -> the table right after that action
     hand = start_hand(setup, req.seed, req.handNumber)
     before = _table(hand)
+    coaching: list[HeroFeedback] = []
     try:
         for i, action in enumerate(actions):
             if i == seen:
                 before = _table(hand)
+            if hand.phase == "betting" and hand.actor == hero:
+                ctx = decision_context(hand, req.seed, req.handNumber)
+                coaching.append(hero_feedback(ctx, action, world.model, world.reference))
             hand.apply(action)
             if i >= seen:
                 tables[i] = _table(hand)
@@ -138,6 +154,9 @@ def play(req: HandRequest, data_dir: Path) -> HandResponse:
         tables[len(h.history) - 1] = _table(h)
 
     step = run_until_human_turn(hand, seats, req.seed, req.handNumber, record)
+    if step.waiting_for == hero and hand.phase == "betting":
+        ctx = decision_context(hand, req.seed, req.handNumber)
+        coaching.append(hero_feedback(ctx, None, world.model, world.reference))
     deal_order = _deal_order(hand)
     return _describe(
         req,
@@ -151,6 +170,7 @@ def play(req: HandRequest, data_dir: Path) -> HandResponse:
         before,
         tables,
         deal_order,
+        coaching,
     )
 
 
@@ -187,6 +207,7 @@ def _describe(
     before: TableOut,
     tables: dict[int, TableOut],
     deal_order: list[int],
+    coaching: list[HeroFeedback],
 ) -> HandResponse:
     names = {s.seat: HUMAN_NAME for s in req.seats if s.personaId is None}
     for s in req.seats:
@@ -284,4 +305,30 @@ def _describe(
         complete=complete,
         result=result_out,
         next=next_out,
+        feedback=[_feedback_out(f) for f in coaching],
+    )
+
+
+def _feedback_out(f: HeroFeedback) -> FeedbackOut:
+    chart = f.chart
+    return FeedbackOut(
+        street=f.street,
+        cards=list(f.hole),
+        board=list(f.board),
+        equity=f.equity,
+        opponents=f.opponents,
+        pot=f.pot,
+        toCall=f.to_call,
+        requiredEquity=f.required_equity,
+        action=ActionIn(kind=f.action.kind, amount=f.action.amount) if f.action else None,
+        chart=ChartCheckOut(
+            spot=chart.spot,
+            position=chart.position,
+            hand=chart.hand,
+            chosen=chart.chosen,
+            probabilities=chart.probabilities,
+            verdict=chart.verdict,  # pyright: ignore[reportArgumentType]
+        )
+        if chart
+        else None,
     )

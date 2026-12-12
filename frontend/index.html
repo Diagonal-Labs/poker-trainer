@@ -103,6 +103,9 @@
     aside { max-height:none; }
     .modal { padding:16px; }
   }
+  .coach { margin-bottom:12px; font-size:13px; } .coach .item { padding:6px 8px; margin:4px 0; border-radius:8px; background:#10231a; border-left:3px solid #2f5b43; }
+  .coach .item.good { border-left-color:#7be0a0; } .coach .item.mixed { border-left-color:var(--gold); } .coach .item.off { border-left-color:var(--red); }
+  .coach .item.now { border-left-color:#4ea1f2; } .coach .head { font-weight:600; } .coach .small { color:var(--dim); font-size:12px; }
 </style>
 </head>
 <body>
@@ -142,6 +145,7 @@
     <dl id="ob-personas"></dl>
     <h4>Things to try</h4>
     <ul>
+      <li>The Coach panel shows your equity (chance to win) at each decision, what you need to call profitably, and how your preflop play compares with a solid player's chart. It is guidance, not a solver, and you can switch it off.</li>
       <li>Turn on "Debug tools" in the side panel to peek at opponents' cards and see a short reason for each bot action. It is handy for learning why a bot played a hand that way. It is not available at a real table, so don't rely on it.</li>
       <li>"Reset my data" in the header deletes your saved session and settings from this browser.</li>
     </ul>
@@ -181,6 +185,9 @@
       <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
       <div class="hint">You can also click one opponent to peek at their cards.</div>
     </div>
+    <h3>Coach</h3>
+    <label class="opt"><input type="checkbox" id="coach" checked> Show feedback on my decisions</label>
+    <div class="coach" id="coachbox"></div>
     <h3>Hand log</h3>
     <div class="log" id="log"></div>
   </aside>
@@ -606,7 +613,7 @@ function render(opts) {
   const net = session.net + (display.done ? view.result.payoffs[view.hero] : 0);
   $("net").textContent = (net >= 0 ? "+$" : "-$") + Math.abs(net);
   $("hands").textContent = session.hands + (display.done ? 1 : 0);
-  renderLog();
+  renderLog(); renderCoach();
   if ((!busy || display.status) && !(opts && opts.keepControls)) renderActions();
 }
 
@@ -623,6 +630,52 @@ function describe(e) {
     default: return null;
   }
 }
+
+// ---- coach: equity at each decision, and the preflop action against a reference chart ----------------
+const POSNAME = { early: "early position", middle: "middle position", cutoff: "the cutoff", button: "the button", sb: "the small blind", bb: "the big blind" };
+const SPOTNAME = { open: "an unopened pot", vs_limp: "a limp", vs_raise: "a raise", vs_3bet: "a 3-bet", vs_4bet: "a 4-bet" };
+const VERDICT = { good: "In line with the chart", mixed: "A mixed spot: the chart sometimes plays it this way", off: "Outside the chart" };
+const fmtCards = (cs) => cs.map((c) => (c[0] === "T" ? "10" : c[0]) + SUITS[c[1]]).join(" ");
+const pct = (x) => Math.round(x * 100) + "%";
+function actionWord(a) { return a.kind === "bet" || a.kind === "raise" ? a.kind + " to $" + a.amount : a.kind; }
+
+function coachItem(f) {
+  const el = document.createElement("div"); el.className = "item" + (f.action ? (f.chart ? " " + f.chart.verdict : "") : " now");
+  const add = (cls, text) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; el.appendChild(d); };
+  const street = f.street[0].toUpperCase() + f.street.slice(1);
+  const cards = fmtCards(f.cards) + (f.board.length ? " on " + fmtCards(f.board) : "");
+  if (!f.action) {
+    add("head", "Your decision now (" + street + ")");
+    add("", cards);
+  } else {
+    add("head", street + ": you " + actionWord(f.action));
+    add("small", cards);
+  }
+  if (f.chart) {
+    const mix = Object.entries(f.chart.probabilities).filter(([, p]) => p > 0.004).sort((a, b) => b[1] - a[1]).map(([k, p]) => k + " " + pct(p)).join(", ");
+    add("", VERDICT[f.chart.verdict] + ".");
+    add("small", "Chart for " + f.chart.hand + " from " + POSNAME[f.chart.position] + " facing " + SPOTNAME[f.chart.spot] + ": " + mix + ".");
+  }
+  const need = f.requiredEquity === null ? "" : "; needs " + pct(f.requiredEquity) + " to call profitably";
+  add("small", "Equity about " + pct(f.equity) + " against " + f.opponents + (f.opponents === 1 ? " opponent" : " opponents") + need + ".");
+  return el;
+}
+
+function renderCoach() {
+  const box = $("coachbox"); box.innerHTML = "";
+  if (!$("coach").checked || !view) return;
+  const list = view.feedback || [];
+  for (const f of list) box.appendChild(coachItem(f));
+  if (list.length) {
+    const note = document.createElement("div"); note.className = "hint";
+    note.textContent = "Equity is an estimate against the hands each opponent's actions suggest, not their real cards. The chart is one solid-player reference, not a solver.";
+    box.appendChild(note);
+  }
+}
+$("coach").onchange = () => {
+  try { localStorage.setItem("pokersim-coach", $("coach").checked ? "1" : "0"); } catch (e) { /* ignore */ }
+  renderCoach();
+};
 
 function renderLog() {
   const log = $("log"); log.innerHTML = "";
@@ -712,7 +765,7 @@ $("debug").onchange = () => {
   try { localStorage.setItem("pokersim-debug", $("debug").checked ? "1" : "0"); } catch (e) { /* ignore */ }
   applyDebug(); if (view && display) { renderLog(); peekRefresh(); }
 };
-const SAVED_KEYS = ["pokersim", "pokersim-sound", "pokersim-speed", "pokersim-debug", "pokersim-onboarded"];
+const SAVED_KEYS = ["pokersim", "pokersim-sound", "pokersim-speed", "pokersim-debug", "pokersim-coach", "pokersim-onboarded"];
 $("resetbtn").onclick = () => {
   if (!confirm("Delete your saved session, names, settings and the welcome screen flag from this browser? This cannot be undone.")) return;
   try { SAVED_KEYS.forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
@@ -774,6 +827,7 @@ $("rp-form").onsubmit = async (ev) => {
 
 (async function init() {
   try { const sd = localStorage.getItem("pokersim-sound"); if (sd !== null) $("sound").checked = sd === "1"; } catch (e) { /* ignore */ }
+  try { const co = localStorage.getItem("pokersim-coach"); if (co !== null) $("coach").checked = co === "1"; } catch (e) { /* ignore */ }
   try { const sp = localStorage.getItem("pokersim-speed"); if (sp !== null) { $("speed").value = sp; factor = Number(sp); } } catch (e) { /* ignore */ }
   try {
     const dbg = localStorage.getItem("pokersim-debug") === "1" || new URLSearchParams(location.search).has("debug");

@@ -258,3 +258,12 @@ the hand since the engine is deterministic.
 Testers should not see opponents' cards by accident. Peek, show-all and bot reasons now sit behind a "Debug tools"
 checkbox (remembered in localStorage, or `?debug=1`). When it is off the page never asks the server for peek cards.
 "Reset my data" clears every `pokersim*` key in the browser; there is no server-side data to delete yet.
+
+## Per-hand feedback is a coach, not a solver (PR: hand feedback)
+Each decision of the human gets (a) equity against the ranges the bots' own range model assigns to the opponents
+from their actions so far (`decision_state.opponent_ranges`, 400 samples, eval7), the price to call and the equity
+needed, and (b) preflop only, a comparison with a reference chart (`REFERENCE_CHART = "l3_solid"` in
+`hand_service.py`). A verdict is "good" when the chart plays the chosen action at least 50% of the time for that
+hand, "mixed" from 10% to 50%, otherwise "off". The pending decision gets equity but no chart answer, so the page
+never reveals the chart before the player acts. Postflop there is no verdict yet, only numbers. A true GTO
+comparison would need a solver and is out of scope.

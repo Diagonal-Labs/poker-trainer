@@ -103,6 +103,30 @@ class NextHandOut(_Model):
     stacks: dict[int, int]
 
 
+class ChartCheckOut(_Model):
+    spot: str  # open, vs_limp, vs_raise, vs_3bet or vs_4bet
+    position: str
+    hand: str  # hand class such as AKo
+    chosen: str  # the chart's name for what the player did
+    probabilities: dict[str, float]  # the reference chart's mix for this hand, fold included
+    verdict: Literal["good", "mixed", "off"]
+
+
+class FeedbackOut(_Model):
+    """Coaching for one of the human's decisions. Equity is against likely ranges."""
+
+    street: str
+    cards: list[str]
+    board: list[str]
+    equity: float
+    opponents: int
+    pot: int
+    toCall: int
+    requiredEquity: float | None
+    action: ActionIn | None  # None while the decision is pending (no chart verdict is given yet)
+    chart: ChartCheckOut | None = None
+
+
 class HandResponse(_Model):
     actions: list[ActionIn]  # the full list, to send back with the next action
     events: list[EventOut]
@@ -119,3 +143,4 @@ class HandResponse(_Model):
     complete: bool
     result: ResultOut | None = None
     next: NextHandOut | None = None
+    feedback: list[FeedbackOut] = []  # one per decision of the human so far, in order
