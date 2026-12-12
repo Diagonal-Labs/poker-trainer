@@ -48,7 +48,7 @@
   @keyframes flip { from { transform:rotateY(90deg); } to { transform:none; } }
   @keyframes pop { from { transform:translateX(-50%) scale(.6); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
   .card.peek { outline:2px dashed #7fb0e8; outline-offset:1px; }
-  body.debug .seat:not(.hero) { cursor:pointer; }
+  .seat:not(.hero) { cursor:pointer; }
   .status { color:var(--dim); } .hint { color:var(--dim); font-size:12px; }
   .plate { background:#0a140f; border:2px solid #24382d; border-radius:12px; padding:6px 8px; }
   .seat.acting .plate { border-color:var(--gold); box-shadow:0 0 14px #f2c14ecc; }
@@ -146,7 +146,7 @@
     <h4>Things to try</h4>
     <ul>
       <li>The Coach panel shows your equity (chance to win) at each decision, what you need to call profitably, and how your preflop play compares with a solid player's chart. It is guidance, not a solver, and you can switch it off.</li>
-      <li>Turn on "Debug tools" in the side panel to peek at opponents' cards and see a short reason for each bot action. It is handy for learning why a bot played a hand that way. It is not available at a real table, so don't rely on it.</li>
+      <li>Click an opponent at the table (or tick "Show all opponents' cards" in the side panel) to peek at their cards. "Debug tools" also shows a short reason for each bot action. Both are handy for learning why a bot played a hand that way, but they are not available at a real table, so don't rely on them.</li>
       <li>"Reset my data" in the header deletes your saved session and settings from this browser.</li>
     </ul>
     <div class="foot"><button class="primary" id="ob-close">Got it, let's play</button></div>
@@ -179,11 +179,11 @@
   <aside>
     <h3>Players</h3>
     <div class="setup" id="setup"></div>
-    <label class="opt"><input type="checkbox" id="debug"> Debug tools (peek at cards, bot reasons)</label>
+    <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
+    <div class="hint">Or click one opponent at the table to peek at just their cards.</div>
+    <label class="opt"><input type="checkbox" id="debug"> Debug tools (show why bots acted)</label>
     <div id="debugtools" hidden>
       <label class="opt"><input type="checkbox" id="reasons"> Show why bots acted</label>
-      <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
-      <div class="hint">You can also click one opponent to peek at their cards.</div>
     </div>
     <h3>Coach</h3>
     <label class="opt"><input type="checkbox" id="coach" checked> Show feedback on my decisions</label>
@@ -332,7 +332,6 @@ async function step(action) {
 }
 
 function peekList() {
-  if (!$("debug").checked) return [];
   if ($("peekall").checked) return [1, 2, 3, 4, 5];
   return [...peekSeats].sort();
 }
@@ -349,7 +348,7 @@ async function peekRefresh() {
 }
 
 function togglePeek(seat) {
-  if (seat === view.hero || !$("debug").checked) return;
+  if (seat === view.hero) return;
   if (peekSeats.has(seat)) peekSeats.delete(seat); else peekSeats.add(seat);
   peekRefresh();
 }
@@ -596,7 +595,7 @@ function render(opts) {
         hole.appendChild(cardEl(card, (i === view.hero && d.faceUp && !display.flipped ? " flip" : "") + (peeked ? " peek" : "")));
       }
     }
-    if (i !== view.hero) { el.title = s.name + " (" + s.style + "): " + ($("debug").checked ? ": click to peek at their cards" : ""); el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
+    if (i !== view.hero) { el.title = s.name + " (" + s.style + "): click to peek at their cards"; el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
     const plate = document.createElement("div"); plate.className = "plate";
     plate.innerHTML = '<div class="name">' + s.name + (s.isButton ? '<span class="dealer">D</span>' : "") + '</div><div class="meta">' + s.position + '</div><div class="stack">$' + d.stack + (d.allIn ? " all-in" : "") + "</div>";
     el.appendChild(hole); el.appendChild(plate);
@@ -758,12 +757,11 @@ $("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset
 function applyDebug() {
   const on = $("debug").checked;
   $("debugtools").hidden = !on;
-  if (!on) peekSeats = new Set();
   document.body.classList.toggle("debug", on);
 }
 $("debug").onchange = () => {
   try { localStorage.setItem("pokersim-debug", $("debug").checked ? "1" : "0"); } catch (e) { /* ignore */ }
-  applyDebug(); if (view && display) { renderLog(); peekRefresh(); }
+  applyDebug(); if (view && display) renderLog();
 };
 const SAVED_KEYS = ["pokersim", "pokersim-sound", "pokersim-speed", "pokersim-debug", "pokersim-coach", "pokersim-onboarded"];
 $("resetbtn").onclick = () => {
