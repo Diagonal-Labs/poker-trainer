@@ -108,6 +108,18 @@ def test_the_web_page_is_served() -> None:
     assert page.headers["cache-control"] == "no-cache"
 
 
+def test_the_page_has_an_onboarding_overlay_that_can_be_reopened() -> None:
+    page = TestClient(create_app()).get("/").text
+    for needle in (
+        'id="onboarding"',
+        'id="helpbtn"',
+        'id="ob-close"',
+        "pokersim-onboarded",
+        'id="ob-personas"',
+    ):
+        assert needle in page
+
+
 def test_each_new_action_carries_the_table_after_it() -> None:
     client = TestClient(create_app())
     body = {"seed": 4, "handNumber": 0, "button": 2, "seats": _seats(), "actions": []}
