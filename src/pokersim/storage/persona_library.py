@@ -36,6 +36,11 @@ class PersonaLibrary:
         chart: dict[str, Any] = self._read(f"charts/{chart_id}.json")
         return chart
 
+    def coach_reference(self) -> dict[str, Any]:
+        """Solver-computed preflop ranges by stack depth for the coach (data/coach/)."""
+        reference: dict[str, Any] = self._read("coach/preflop_solver.json")
+        return reference
+
     def hand_ranking(self) -> list[str]:
         """All 169 hand classes, strongest first (equity against one random hand)."""
         classes: list[dict[str, Any]] = self._read("hand_ranking.json")["classes"]

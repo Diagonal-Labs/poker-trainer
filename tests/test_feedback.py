@@ -9,14 +9,14 @@ from fastapi.testclient import TestClient
 
 from pokersim.decision_engine.equity import EquityModel
 from pokersim.decision_engine.feedback import chart_name, hero_feedback
-from pokersim.decision_engine.preflop import ChartPolicy, hand_class
+from pokersim.decision_engine.preflop import hand_class
 from pokersim.game_engine.rules import Action
 from pokersim.request_handler.app import create_app
 from tests.helpers import context, new_hand
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 RANKING = [c["hand"] for c in json.loads((DATA / "hand_ranking.json").read_text())["classes"]]
-POLICY = ChartPolicy(json.loads((DATA / "charts" / "l3_solid.json").read_text()), RANKING)
+POLICY = json.loads((DATA / "coach" / "preflop_solver.json").read_text())
 MODEL = EquityModel(RANKING)
 
 
@@ -33,7 +33,8 @@ def test_raising_aces_under_the_gun_matches_the_chart() -> None:
     ctx = context(_utg_hand("AA"))
     fb = hero_feedback(ctx, Action("raise", 6), MODEL, POLICY)
     assert fb.chart is not None
-    assert (fb.chart.spot, fb.chart.position, fb.chart.chosen) == ("open", "early", "raise")
+    assert (fb.chart.spot, fb.chart.position, fb.chart.chosen) == ("open", "UTG", "raise")
+    assert fb.chart.depth == 100  # the default table starts everyone at 100 big blinds
     assert fb.chart.verdict == "good"
     assert fb.equity > 0.4  # aces are only about 49% against five wide, unacted ranges
 
@@ -104,5 +105,6 @@ def test_the_api_returns_feedback_for_each_of_the_players_decisions() -> None:
         body["actions"] = [*view["actions"], {"kind": act, "amount": 0}]
     final = client.post("/api/hand", json=body).json()
     preflop = [f for f in final["feedback"] if f["street"] == "preflop"]
-    assert preflop and preflop[0]["chart"] is not None
-    assert preflop[0]["chart"]["verdict"] in ("good", "mixed", "off")
+    assert preflop and (preflop[0]["chart"] is not None or preflop[0]["chartGap"])
+    if preflop[0]["chart"] is not None:
+        assert preflop[0]["chart"]["verdict"] in ("good", "mixed", "off")

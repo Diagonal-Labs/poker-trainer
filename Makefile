@@ -1,4 +1,4 @@
-.PHONY: install dev test lint format typecheck check charts ranking simulate docker
+.PHONY: install dev test lint format typecheck check charts coach-charts ranking simulate docker
 
 install:  ## install the package and dev tools in editable mode
 	pip install -e ".[dev]"
@@ -33,3 +33,7 @@ simulate:  ## 100k-hand preflop simulation: VPIP and PFR against each persona's 
 
 docker:  ## build and run the app in Docker
 	docker compose up --build
+
+coach-charts:  ## recompute the coach's solver reference (data/coach); about 30 minutes, run one depth per core
+	python tools/equity_matrix.py
+	python tools/solve_preflop.py --iterations 700
