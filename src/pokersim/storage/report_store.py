@@ -3,8 +3,9 @@ implementation can replace the file one without touching the request handler."""
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from pokersim.schemas.report import Report
 
@@ -45,3 +46,26 @@ class JsonlReportStore:
             return []
         lines = self.path.read_text(encoding="utf-8").splitlines()
         return [Report.model_validate_json(line) for line in lines if line.strip()]
+
+
+class FirestoreReportStore:
+    """Reports as documents in a Firestore collection (one document per report, keyed by id).
+    Cloud Run has no persistent disk, so this is the durable copy there. The client is created on
+    first use so the app starts without Google libraries or credentials when this is not used."""
+
+    def __init__(self, collection: str = "reports", client: Any = None) -> None:
+        self.collection = collection
+        self._client: Any = client
+
+    def _reports(self) -> Any:
+        if self._client is None:
+            # Loaded by name: the library is an optional extra, absent from the dev environment.
+            self._client = importlib.import_module("google.cloud.firestore").Client()
+        return self._client.collection(self.collection)
+
+    def add(self, report: Report) -> None:
+        self._reports().document(report.id).set(report.model_dump(mode="json"))
+
+    def list(self) -> list[Report]:
+        docs = self._reports().order_by("receivedAt").stream()
+        return [Report.model_validate(doc.to_dict()) for doc in docs]

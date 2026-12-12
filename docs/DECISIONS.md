@@ -254,6 +254,12 @@ Cloud Run has no persistent disk and the log is the durable copy there. A Firest
 two methods later. Each report can attach the table context (seed, seats, actions), which is enough to replay
 the hand since the engine is deterministic.
 
+## Cloud Run deploy: Firestore for reports, localStorage for progress (PR: Firestore + deploy)
+Per-tester progress already lives in each browser's localStorage, so the only server-side data is tester reports.
+`FirestoreReportStore` keeps them (`POKERSIM_REPORT_STORE=firestore`); the log copy stays as a backup. The image
+installs the optional `cloud` extra and honours Cloud Run's `PORT`. Deploys run from GitHub Actions on merge to main
+using Workload Identity Federation (no stored keys).
+
 ## Peeking at opponents' cards is a debug tool, off by default (PR: phone layout)
 Testers should not see opponents' cards by accident. Peek, show-all and bot reasons now sit behind a "Debug tools"
 checkbox (remembered in localStorage, or `?debug=1`). When it is off the page never asks the server for peek cards.

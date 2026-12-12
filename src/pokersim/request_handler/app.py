@@ -15,7 +15,7 @@ from pokersim import __version__
 from pokersim.request_handler import hand_service
 from pokersim.request_handler.models import HandRequest, HandResponse
 from pokersim.schemas.report import Report, ReportIn
-from pokersim.storage.report_store import JsonlReportStore, ReportStore
+from pokersim.storage.report_store import FirestoreReportStore, JsonlReportStore, ReportStore
 
 log = logging.getLogger("pokersim")
 
@@ -37,6 +37,9 @@ FRONTEND = ROOT / "frontend"
 
 
 def _default_report_store() -> ReportStore:
+    # POKERSIM_REPORT_STORE=firestore on Cloud Run; the local default is a file.
+    if os.environ.get("POKERSIM_REPORT_STORE") == "firestore":
+        return FirestoreReportStore(os.environ.get("POKERSIM_REPORTS_COLLECTION", "reports"))
     return JsonlReportStore(
         Path(os.environ.get("POKERSIM_REPORTS_PATH", ROOT / "var" / "reports.jsonl"))
     )
@@ -87,7 +90,7 @@ def create_app(
         log.warning("tester report %s", stored.model_dump_json())
         try:
             reports.add(stored)
-        except OSError:
+        except Exception:  # a storage outage must not lose the tester's submission
             log.exception("could not store report %s", stored.id)
         return {"id": stored.id}
 
