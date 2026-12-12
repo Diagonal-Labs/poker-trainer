@@ -5,9 +5,11 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[cloud]"
 COPY data ./data
 COPY frontend ./frontend
 
+ENV POKERSIM_REPORT_STORE=file
 EXPOSE 8000
-CMD ["uvicorn", "pokersim.request_handler.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Cloud Run sets PORT; local docker keeps 8000.
+CMD ["sh", "-c", "exec uvicorn pokersim.request_handler.app:app --host 0.0.0.0 --port ${PORT:-8000}"]

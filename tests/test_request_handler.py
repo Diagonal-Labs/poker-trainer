@@ -274,3 +274,55 @@ def test_the_page_has_a_coach_panel() -> None:
     page = TestClient(create_app()).get("/").text
     for needle in ('id="coachbox"', 'id="coach"', "renderCoach", "view.feedback"):
         assert needle in page
+
+
+class _FakeDoc:
+    def __init__(self, data: dict[str, object]) -> None:
+        self._data = data
+
+    def to_dict(self) -> dict[str, object]:
+        return self._data
+
+
+class _FakeCollection:
+    def __init__(self, rows: dict[str, dict[str, object]]) -> None:
+        self.rows = rows
+
+    def document(self, doc_id: str) -> "_FakeCollection":
+        self._id = doc_id
+        return self
+
+    def set(self, data: dict[str, object]) -> None:
+        self.rows[self._id] = data
+
+    def order_by(self, _field: str) -> "_FakeCollection":
+        return self
+
+    def stream(self) -> list[_FakeDoc]:
+        return [_FakeDoc(r) for r in self.rows.values()]
+
+
+class _FakeFirestore:
+    def __init__(self) -> None:
+        self.rows: dict[str, dict[str, object]] = {}
+
+    def collection(self, _name: str) -> _FakeCollection:
+        return _FakeCollection(self.rows)
+
+
+def test_firestore_report_store_round_trips() -> None:
+    from datetime import UTC, datetime
+
+    from pokersim.schemas.report import Report
+    from pokersim.storage.report_store import FirestoreReportStore
+
+    store = FirestoreReportStore(client=_FakeFirestore())
+    report = Report(
+        message="odd bet size",
+        id="abc123",
+        receivedAt=datetime(2026, 1, 1, tzinfo=UTC),
+        version="0",
+        context={"seed": 5},
+    )
+    store.add(report)
+    assert store.list() == [report]
