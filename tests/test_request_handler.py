@@ -262,3 +262,9 @@ def test_the_page_has_a_report_button() -> None:
     page = TestClient(create_app()).get("/").text
     for needle in ('id="reportbtn"', 'id="rp-form"', "/api/report"):
         assert needle in page
+
+
+def test_the_page_has_reset_and_a_debug_switch_for_peeking() -> None:
+    page = TestClient(create_app()).get("/").text
+    for needle in ('id="resetbtn"', 'id="debug"', "pokersim-debug", "@media (max-width: 640px)"):
+        assert needle in page

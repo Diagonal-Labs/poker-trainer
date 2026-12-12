@@ -253,3 +253,8 @@ Reports are saved through the `ReportStore` protocol (storage/report_store.py). 
 Cloud Run has no persistent disk and the log is the durable copy there. A Firestore store can implement the same
 two methods later. Each report can attach the table context (seed, seats, actions), which is enough to replay
 the hand since the engine is deterministic.
+
+## Peeking at opponents' cards is a debug tool, off by default (PR: phone layout)
+Testers should not see opponents' cards by accident. Peek, show-all and bot reasons now sit behind a "Debug tools"
+checkbox (remembered in localStorage, or `?debug=1`). When it is off the page never asks the server for peek cards.
+"Reset my data" clears every `pokersim*` key in the browser; there is no server-side data to delete yet.

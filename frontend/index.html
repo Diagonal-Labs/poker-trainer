@@ -48,7 +48,7 @@
   @keyframes flip { from { transform:rotateY(90deg); } to { transform:none; } }
   @keyframes pop { from { transform:translateX(-50%) scale(.6); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
   .card.peek { outline:2px dashed #7fb0e8; outline-offset:1px; }
-  .seat:not(.hero) { cursor:pointer; }
+  body.debug .seat:not(.hero) { cursor:pointer; }
   .status { color:var(--dim); } .hint { color:var(--dim); font-size:12px; }
   .plate { background:#0a140f; border:2px solid #24382d; border-radius:12px; padding:6px 8px; }
   .seat.acting .plate { border-color:var(--gold); box-shadow:0 0 14px #f2c14ecc; }
@@ -87,6 +87,22 @@
   .modal dt { font-weight:600; margin-top:6px; } .modal dd { margin:0; color:var(--dim); }
   .modal textarea, .modal input[type=text], .modal select { width:100%; background:#10231a; color:var(--ink); border:1px solid #2f5b43; border-radius:8px; padding:8px; font:inherit; }
   .modal .foot { display:flex; justify-content:flex-end; margin-top:16px; }
+  [hidden] { display:none !important; }
+  @media (max-width: 640px) {
+    header { padding:8px 10px; gap:8px; } header h1 { font-size:15px; margin-right:4px; }
+    header button, header select { padding:6px 10px; }
+    main { padding:8px; gap:10px; }
+    .table { aspect-ratio: 3/4; min-height:0; border-width:6px; border-radius:50% / 40%; }
+    .seat { width:96px; } .name { font-size:12px; } .meta, .hint { font-size:11px; } .plate { padding:4px 5px; }
+    .hole .card { width:22px; height:32px; font-size:11px; } .hole .card small { font-size:11px; } .hole { min-height:28px; }
+    .card { width:34px; height:50px; font-size:15px; } .card small { font-size:16px; }
+    .board { gap:3px; min-height:50px; }
+    .seat .tag { font-size:10px; padding:0 6px; }
+    .actions { gap:6px; } .actions button { padding:10px 14px; flex:1 1 auto; }
+    .raise { width:100%; } .raise input[type=range] { flex:1 1 100%; width:100%; }
+    aside { max-height:none; }
+    .modal { padding:16px; }
+  }
 </style>
 </head>
 <body>
@@ -99,6 +115,7 @@
   <span style="flex:1"></span>
   <label class="stat"><input type="checkbox" id="sound" checked> Sound</label>
   <label class="stat">Speed <select id="speed"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value="0.45">Fast</option><option value="0">Instant</option></select></label>
+  <button id="resetbtn" class="danger" title="Delete everything saved in this browser">Reset my data</button>
   <button id="reportbtn" title="Report a bug or leave a comment">Report a bug</button>
   <button id="helpbtn" title="How this works">? Help</button>
   <button id="newsession">New session</button>
@@ -125,8 +142,8 @@
     <dl id="ob-personas"></dl>
     <h4>Things to try</h4>
     <ul>
-      <li>Click an opponent to peek at their cards, which is handy for learning why they played a hand that way. It is not available at a real table, so don't rely on it.</li>
-      <li>Tick "Show why bots acted" to see a short reason for each bot action in the hand log.</li>
+      <li>Turn on "Debug tools" in the side panel to peek at opponents' cards and see a short reason for each bot action. It is handy for learning why a bot played a hand that way. It is not available at a real table, so don't rely on it.</li>
+      <li>"Reset my data" in the header deletes your saved session and settings from this browser.</li>
     </ul>
     <div class="foot"><button class="primary" id="ob-close">Got it, let's play</button></div>
   </div>
@@ -152,14 +169,18 @@
       <div class="center"><div class="pot"><span class="potchips" id="potchips"></span><span id="pot"></span></div><div class="board" id="board"></div></div>
     </div>
     <div class="actions" id="actions"></div>
-    <div class="hint" id="hint">Click the table to skip the animation. Click an opponent to peek at their cards.</div>
+    <div class="hint" id="hint">Click the table to skip the animation.</div>
     <div class="banner" id="banner" hidden></div>
   </section>
   <aside>
     <h3>Players</h3>
     <div class="setup" id="setup"></div>
-    <label class="opt"><input type="checkbox" id="reasons"> Show why bots acted (debug)</label>
-    <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
+    <label class="opt"><input type="checkbox" id="debug"> Debug tools (peek at cards, bot reasons)</label>
+    <div id="debugtools" hidden>
+      <label class="opt"><input type="checkbox" id="reasons"> Show why bots acted</label>
+      <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
+      <div class="hint">You can also click one opponent to peek at their cards.</div>
+    </div>
     <h3>Hand log</h3>
     <div class="log" id="log"></div>
   </aside>
@@ -304,6 +325,7 @@ async function step(action) {
 }
 
 function peekList() {
+  if (!$("debug").checked) return [];
   if ($("peekall").checked) return [1, 2, 3, 4, 5];
   return [...peekSeats].sort();
 }
@@ -320,7 +342,7 @@ async function peekRefresh() {
 }
 
 function togglePeek(seat) {
-  if (seat === view.hero) return;
+  if (seat === view.hero || !$("debug").checked) return;
   if (peekSeats.has(seat)) peekSeats.delete(seat); else peekSeats.add(seat);
   peekRefresh();
 }
@@ -567,7 +589,7 @@ function render(opts) {
         hole.appendChild(cardEl(card, (i === view.hero && d.faceUp && !display.flipped ? " flip" : "") + (peeked ? " peek" : "")));
       }
     }
-    if (i !== view.hero) { el.title = s.name + " (" + s.style + "): click to peek at their cards"; el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
+    if (i !== view.hero) { el.title = s.name + " (" + s.style + "): " + ($("debug").checked ? ": click to peek at their cards" : ""); el.onclick = (ev) => { ev.stopPropagation(); togglePeek(i); }; }
     const plate = document.createElement("div"); plate.className = "plate";
     plate.innerHTML = '<div class="name">' + s.name + (s.isButton ? '<span class="dealer">D</span>' : "") + '</div><div class="meta">' + s.position + '</div><div class="stack">$' + d.stack + (d.allIn ? " all-in" : "") + "</div>";
     el.appendChild(hole); el.appendChild(plate);
@@ -609,7 +631,7 @@ function renderLog() {
     const text = describe(e); if (!text) continue;
     if (e.street !== street) { street = e.street; const h = document.createElement("div"); h.className = "street"; h.textContent = street.toUpperCase(); log.appendChild(h); }
     const d = document.createElement("div"); d.textContent = text;
-    if ($("reasons").checked && reasons[e.index]) { const r = document.createElement("span"); r.className = "reason"; r.textContent = reasons[e.index]; d.appendChild(document.createElement("br")); d.appendChild(r); }
+    if ($("debug").checked && $("reasons").checked && reasons[e.index]) { const r = document.createElement("span"); r.className = "reason"; r.textContent = reasons[e.index]; d.appendChild(document.createElement("br")); d.appendChild(r); }
     log.appendChild(d);
   }
   log.scrollTop = log.scrollHeight;
@@ -680,6 +702,22 @@ function renderSetupNote() {
 }
 
 $("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset.")) newSession(); };
+function applyDebug() {
+  const on = $("debug").checked;
+  $("debugtools").hidden = !on;
+  if (!on) peekSeats = new Set();
+  document.body.classList.toggle("debug", on);
+}
+$("debug").onchange = () => {
+  try { localStorage.setItem("pokersim-debug", $("debug").checked ? "1" : "0"); } catch (e) { /* ignore */ }
+  applyDebug(); if (view && display) { renderLog(); peekRefresh(); }
+};
+const SAVED_KEYS = ["pokersim", "pokersim-sound", "pokersim-speed", "pokersim-debug", "pokersim-onboarded"];
+$("resetbtn").onclick = () => {
+  if (!confirm("Delete your saved session, names, settings and the welcome screen flag from this browser? This cannot be undone.")) return;
+  try { SAVED_KEYS.forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
+  location.reload();
+};
 $("reasons").onchange = () => view && display && renderLog();
 $("peekall").onchange = () => peekRefresh();
 $("sound").onchange = () => { try { localStorage.setItem("pokersim-sound", $("sound").checked ? "1" : "0"); } catch (e) { /* ignore */ } };
@@ -737,6 +775,11 @@ $("rp-form").onsubmit = async (ev) => {
 (async function init() {
   try { const sd = localStorage.getItem("pokersim-sound"); if (sd !== null) $("sound").checked = sd === "1"; } catch (e) { /* ignore */ }
   try { const sp = localStorage.getItem("pokersim-speed"); if (sp !== null) { $("speed").value = sp; factor = Number(sp); } } catch (e) { /* ignore */ }
+  try {
+    const dbg = localStorage.getItem("pokersim-debug") === "1" || new URLSearchParams(location.search).has("debug");
+    $("debug").checked = dbg;
+  } catch (e) { /* ignore */ }
+  applyDebug();
   personas = await api("/api/personas");
   let onboarded = false;
   try { onboarded = localStorage.getItem("pokersim-onboarded") === "1"; } catch (e) { /* ignore */ }
