@@ -79,6 +79,13 @@
   .player select { min-width:0; width:100%; }
   .setup select { background:#0a140f; color:var(--ink); border:1px solid #2f5b43; border-radius:6px; padding:4px; }
   label.opt { display:flex; gap:6px; align-items:center; color:var(--dim); font-size:13px; margin:6px 0; }
+  .overlay { position:fixed; inset:0; background:#000c; display:flex; align-items:center; justify-content:center; padding:16px; z-index:50; }
+  .overlay[hidden] { display:none; }
+  .modal { background:#0a140f; border:1px solid #2f5b43; border-radius:14px; max-width:620px; width:100%; max-height:90vh; overflow:auto; padding:20px 22px; }
+  .modal h2 { margin:0 0 4px; font-size:20px; } .modal h4 { margin:16px 0 4px; color:var(--gold); font-size:13px; text-transform:uppercase; letter-spacing:.05em; }
+  .modal p, .modal ul { margin:4px 0; color:var(--ink); } .modal ul { padding-left:18px; } .modal li { margin:3px 0; }
+  .modal dt { font-weight:600; margin-top:6px; } .modal dd { margin:0; color:var(--dim); }
+  .modal .foot { display:flex; justify-content:flex-end; margin-top:16px; }
 </style>
 </head>
 <body>
@@ -91,8 +98,37 @@
   <span style="flex:1"></span>
   <label class="stat"><input type="checkbox" id="sound" checked> Sound</label>
   <label class="stat">Speed <select id="speed"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value="0.45">Fast</option><option value="0">Instant</option></select></label>
+  <button id="helpbtn" title="How this works">? Help</button>
   <button id="newsession">New session</button>
 </header>
+<div class="overlay" id="onboarding" role="dialog" aria-modal="true" aria-labelledby="ob-title" hidden>
+  <div class="modal">
+    <h2 id="ob-title">Welcome to Poker trainer</h2>
+    <p class="status">Practice 6-handed no-limit hold'em against bots with different playing styles. It is play money, and you can't lose anything.</p>
+    <h4>How to play</h4>
+    <ul>
+      <li>You are the seat at the bottom. When it is your turn, buttons appear under the table: Fold, Check, Call, or a bet/raise with a slider and size shortcuts (1/3 pot, 2/3 pot, pot, all-in).</li>
+      <li>Click the table to skip an animation. Click "Next hand" when a hand ends.</li>
+      <li>Blinds are $1/$2 and everyone starts with $200 (100 big blinds). "New session" resets all stacks.</li>
+    </ul>
+    <h4>The numbers</h4>
+    <dl>
+      <dt>Pot</dt><dd>All the money in the middle so far, including bets still in front of players.</dd>
+      <dt>Your stack</dt><dd>The money you have behind, not counting what you already bet this hand.</dd>
+      <dt>Session</dt><dd>Your total profit or loss since the session started.</dd>
+      <dt>Position (UTG, HJ, CO, BTN, SB, BB)</dt><dd>Where each player sits relative to the dealer button (D). Acting later is an advantage. Positions rotate every hand.</dd>
+    </dl>
+    <h4>The opponents</h4>
+    <p>Each opponent has a name and a playing style. You can change either in the Players panel; changes apply from the next hand.</p>
+    <dl id="ob-personas"></dl>
+    <h4>Things to try</h4>
+    <ul>
+      <li>Click an opponent to peek at their cards, which is handy for learning why they played a hand that way. It is not available at a real table, so don't rely on it.</li>
+      <li>Tick "Show why bots acted" to see a short reason for each bot action in the hand log.</li>
+    </ul>
+    <div class="foot"><button class="primary" id="ob-close">Got it, let's play</button></div>
+  </div>
+</div>
 <main>
   <section>
     <div class="table" id="table">
@@ -634,10 +670,32 @@ $("sound").onchange = () => { try { localStorage.setItem("pokersim-sound", $("so
 $("table").addEventListener("click", () => { skip = true; });
 $("speed").onchange = () => { factor = Number($("speed").value); try { localStorage.setItem("pokersim-speed", $("speed").value); } catch (e) { /* ignore */ } };
 
+// ---- onboarding: shown on the first visit, and again from the Help button -------------------------
+function showOnboarding() {
+  const dl = $("ob-personas"); dl.innerHTML = "";
+  for (const p of personas) {
+    const dt = document.createElement("dt"); dt.textContent = p.name;
+    const dd = document.createElement("dd"); dd.textContent = p.description;
+    dl.appendChild(dt); dl.appendChild(dd);
+  }
+  $("onboarding").hidden = false; $("ob-close").focus();
+}
+function closeOnboarding() {
+  $("onboarding").hidden = true;
+  try { localStorage.setItem("pokersim-onboarded", "1"); } catch (e) { /* ignore */ }
+}
+$("helpbtn").onclick = showOnboarding;
+$("ob-close").onclick = closeOnboarding;
+$("onboarding").onclick = (ev) => { if (ev.target === $("onboarding")) closeOnboarding(); };
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("onboarding").hidden) closeOnboarding(); });
+
 (async function init() {
   try { const sd = localStorage.getItem("pokersim-sound"); if (sd !== null) $("sound").checked = sd === "1"; } catch (e) { /* ignore */ }
   try { const sp = localStorage.getItem("pokersim-speed"); if (sp !== null) { $("speed").value = sp; factor = Number(sp); } } catch (e) { /* ignore */ }
   personas = await api("/api/personas");
+  let onboarded = false;
+  try { onboarded = localStorage.getItem("pokersim-onboarded") === "1"; } catch (e) { /* ignore */ }
+  if (!onboarded) showOnboarding();
   const saved = load();
   if (saved && saved.session && saved.session.net !== undefined) {
     session = saved.session; actions = saved.actions || []; reasons = saved.reasons || {};
