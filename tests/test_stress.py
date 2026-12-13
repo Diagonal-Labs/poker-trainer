@@ -40,7 +40,7 @@ def _play(client: TestClient, body: dict[str, object], rng: random.Random) -> di
     raise AssertionError("hand did not finish")
 
 
-@pytest.mark.parametrize("players", [2, 3, 6])
+@pytest.mark.parametrize("players", [2, 3, 6, 7, 8, 9, 10])
 def test_random_sessions_finish_conserve_chips_and_replay(players: int) -> None:
     client = TestClient(create_app())
     rng = random.Random(players)

@@ -90,7 +90,8 @@ class EventOut(_Model):
     street: str
     kind: str
     amount: int
-    reason: str | None = None  # why a bot acted; only for actions made in this request
+    put: int  # chips this seat added to the pot with this action (a call's size)
+    potAfter: int
     after: TableOut | None = None  # the table right after this action (for actions not yet seen)
     thinkMs: int | None = None  # how long a bot seems to think first; only for bot actions made now
 
@@ -129,6 +130,7 @@ class FeedbackOut(_Model):
     requiredEquity: float | None
     action: ActionIn | None  # None while the decision is pending (no chart verdict is given yet)
     chart: ChartCheckOut | None = None
+    chartNote: str | None = None  # why there is no chart check for a preflop decision
 
 
 class HandResponse(_Model):

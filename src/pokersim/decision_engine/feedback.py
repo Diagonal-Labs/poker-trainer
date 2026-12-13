@@ -80,15 +80,18 @@ def check_chart(ctx: DecisionContext, action: Action, policy: ChartPolicy) -> Ch
 
 
 def hero_feedback(
-    ctx: DecisionContext, action: Action | None, model: EquityModel, policy: ChartPolicy
+    ctx: DecisionContext, action: Action | None, model: EquityModel, policy: ChartPolicy | None
 ) -> HeroFeedback:
-    """Feedback for one decision of the human. ``action`` is None while they have yet to act."""
+    """Feedback for one decision of the human. ``action`` is None while they have yet to act.
+
+    ``policy`` is the reference chart, or None where there is no sound reference (no chart check).
+    """
     state = build_state(ctx)
     buckets = tuple(o.range_percent for o in state.opponents)
     equity = model.equity(state.hole, state.board, buckets, SAMPLES) if buckets else 1.0
     required = state.to_call / (state.pot + state.to_call) if state.to_call > 0 else None
     chart = None
-    if action is not None and state.street == "preflop":
+    if action is not None and state.street == "preflop" and policy is not None:
         chart = check_chart(ctx, action, policy)
     return HeroFeedback(
         street=state.street,

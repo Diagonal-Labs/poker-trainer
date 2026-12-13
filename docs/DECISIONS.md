@@ -280,3 +280,13 @@ because testers could not find it. Only the "why bots acted" reasons stay under 
 `smallBlind` and `bigBlind` (default 1/2). The page offers $1/$2, $1/$3, $2/$5, $5/$5 and $5/$10; everyone starts
 with 100 big blinds and a busted seat is topped back up to 100 big blinds. Changing stakes starts a new session.
 The report form is now "Provide Feedback" with kinds comment (default), idea and bug; old stored reports stay valid.
+
+## Table sizes 6 to 10 and a hand history instead of debug tools
+The player picks 6, 7, 8, 9 or 10 players in the header (changing it starts a new session, like stakes). The engines
+already supported 2 to 10 seats; the page layout is new (six-handed keeps its hand-tuned seats, other sizes sit on an
+even oval) and the stress test now also runs 7 to 10 players. The coach's preflop chart is tuned for six-handed play
+(`REFERENCE_TABLE_SIZE`), so other sizes get no chart verdict and a "No preflop chart reference" note; equity is
+still shown. The "Debug tools" toggle and bot reasons are gone, and the API no longer sends `reason`. In their place is
+a Hand history panel (actions with chip amounts, pot, board per street, showdown, result) for the current hand and
+the last 25 hands of the session, kept in localStorage, with a Copy button. Events carry `put` and `potAfter`.
+Bots' reasoning is never shown. Peeking is unchanged. Preflop decision records are still read, only to pace thinking time.

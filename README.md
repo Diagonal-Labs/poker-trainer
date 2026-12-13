@@ -32,8 +32,8 @@ Early build, in slices. See the build order in the design doc.
 make dev   # then open http://localhost:8000
 ```
 
-You are seat 0 at a six-handed $1/$2 table with 200 chip stacks. Give each opponent a name and pick their playing style in the side panel (changes apply from the next hand). Tick
-"Show why bots acted" to see each bot's reasoning in the hand log. The Speed menu sets the animation pace
+You are seat 0 at a $1/$2 table (6 to 10 players, chosen in the header) with 200 chip stacks. Give each opponent a name and pick their playing style in the side panel (changes apply from the next hand). The Hand
+history panel shows what happened in this hand and your recent ones (actions, board, showdown), with a Copy button. The Speed menu sets the animation pace
 (Instant turns it off); the Sound checkbox mutes the effects; click the table to skip the animation of the current step.
 
 ## Quick start

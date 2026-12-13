@@ -75,13 +75,15 @@ def test_the_same_request_gives_the_same_table() -> None:
     assert client.post("/api/hand", json=body).json() == client.post("/api/hand", json=body).json()
 
 
-def test_the_player_sees_only_their_own_cards_and_bot_reasons_on_new_actions() -> None:
+def test_the_player_sees_only_their_own_cards_and_no_bot_reasoning() -> None:
     client = TestClient(create_app())
     body = {"seed": 4, "handNumber": 0, "button": 2, "seats": _seats(), "actions": []}
     view = client.post("/api/hand", json=body).json()
     assert [bool(s["cards"]) for s in view["seats"]] == [True, False, False, False, False, False]
     bot_events = [e for e in view["events"] if e["seat"] != view["hero"]]
-    assert bot_events and all(e["reason"] for e in bot_events)
+    assert bot_events and all("reason" not in e for e in bot_events)
+    # every action says how many chips it put in and the pot after it, for the hand history
+    assert all("put" in e and "potAfter" in e for e in view["events"])
 
 
 def test_an_illegal_action_is_rejected() -> None:
@@ -264,10 +266,18 @@ def test_the_page_has_a_report_button() -> None:
         assert needle in page
 
 
-def test_the_page_has_reset_and_a_debug_switch_for_peeking() -> None:
+def test_the_page_has_reset_peeking_and_a_hand_history_but_no_debug_tools() -> None:
     page = TestClient(create_app()).get("/").text
-    for needle in ('id="resetbtn"', 'id="debug"', "pokersim-debug", "@media (max-width: 640px)"):
+    for needle in (
+        'id="resetbtn"',
+        'id="peekall"',
+        'id="histsel"',
+        'id="tablesize"',
+        "@media (max-width: 640px)",
+    ):
         assert needle in page
+    for gone in ('id="debug"', 'id="reasons"', "Show why bots acted"):
+        assert gone not in page
 
 
 def test_the_page_has_a_coach_panel() -> None:
@@ -356,3 +366,44 @@ def test_a_small_blind_above_the_big_blind_is_rejected() -> None:
 def test_feedback_accepts_an_idea() -> None:
     client = TestClient(create_app(report_store=MemoryReportStore()))
     assert client.post("/api/report", json={"kind": "idea", "message": "x"}).status_code == 201
+
+
+def _table(players: int) -> list[dict[str, object]]:
+    styles = ["nit", "dave_station", "lag_regular", "maniac", "solid_regular", "fit_or_fold"]
+    return [
+        {"seat": i, "personaId": None if i == 0 else styles[i % 6], "stack": 200}
+        for i in range(players)
+    ]
+
+
+def test_preflop_chart_check_is_only_given_at_six_handed_tables() -> None:
+    client = TestClient(create_app())
+    for players in (6, 7, 10):
+        body = {
+            "seed": 3,
+            "handNumber": 1,
+            "button": players - 1,
+            "seats": _table(players),
+            "actions": [],
+        }
+        view = client.post("/api/hand", json=body).json()
+        assert view["waitingFor"] == 0 and view["street"] == "preflop"
+        body["actions"] = [*view["actions"], {"kind": "fold", "amount": 0}]
+        view = client.post("/api/hand", json=body).json()
+        done = [f for f in view["feedback"] if f["action"] is not None]
+        assert done, "the hero should have acted preflop"
+        if players == 6:
+            assert done[0]["chart"] is not None and done[0]["chartNote"] is None
+        else:
+            assert done[0]["chart"] is None
+            assert f"{players}-handed" in done[0]["chartNote"]
+            assert isinstance(done[0]["equity"], float)
+
+
+def test_event_chip_counts_add_up_to_the_pot() -> None:
+    client = TestClient(create_app())
+    body = {"seed": 5, "handNumber": 0, "button": 7, "seats": _table(8), "actions": []}
+    view = client.post("/api/hand", json=body).json()
+    blinds = 3  # $1/$2 blinds are posted before the first action
+    assert view["events"]
+    assert view["events"][-1]["potAfter"] == blinds + sum(e["put"] for e in view["events"])
