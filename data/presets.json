@@ -14,7 +14,11 @@
   "maxFoldPerOpponent": 0.55,
   "raiseCalledPenalty": 0.1,
   "shoveMaxPotMultiple": 2.5,
-  "callBonus": -0.15
+  "callBonus": -0.15,
+  "callBonusFlop": 0.02,
+  "callBonusTurn": -0.25,
+  "callBonusRiver": -0.45,
+  "callerFoldFactor": 0.35
  },
  "perceptionScales": {
   "money": {
@@ -150,5 +154,12 @@
    "tellLeakage": 0.15,
    "temperature": 0.05
   }
+ },
+ "opponentRanges": {
+  "note": "How postflop actions narrow an opponent's assumed range (percent of starting hands).",
+  "betNarrows": 0.8,
+  "callNarrows": 0.5,
+  "betFloor": 30,
+  "callFloor": 6
  }
 }

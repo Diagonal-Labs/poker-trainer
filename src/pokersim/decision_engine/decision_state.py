@@ -17,9 +17,21 @@ _RAISE_RANGE = (30, 12, 6, 4)  # first raise, 3-bet, 4-bet, 5-bet and up
 _CALL_RANGE = (35, 20, 12)  # a call of the first raise, of a 3-bet, of more
 _LIMP_RANGE = 60
 _BLIND_RANGE = 65
-_BET_NARROWS = 0.8  # a postflop bet or raise keeps this share of the range
-_CALL_NARROWS = 0.9
-_BET_FLOOR = 30  # a bettor's range always includes some bluffs and thin value
+
+
+@dataclass(frozen=True)
+class RangeNarrowing:
+    """How postflop actions narrow an opponent's assumed range (data/presets.json "opponentRanges").
+
+    The defaults are the original constants, kept so a caller without tuning still works."""
+
+    bet_narrows: float = 0.8  # a postflop bet or raise keeps this share of the range
+    call_narrows: float = 0.9  # a postflop call keeps this share
+    bet_floor: float = 30.0  # a bettor's range always includes some bluffs and thin value
+    call_floor: float = 6.0  # percent; a caller's range never narrows below this
+
+
+DEFAULT_NARROWING = RangeNarrowing()
 # The bet being faced narrows the bettor's range further the bigger it is (bet as a share of the
 # pot before it): people rarely shove without something. (up to this ratio, keep this share)
 _SIZE_NARROW = ((0.4, 1.0), (0.8, 0.85), (1.5, 0.7), (3.0, 0.5), (float("inf"), 0.35))
@@ -33,6 +45,7 @@ class Opponent:
     stack: int
     all_in: bool
     range_percent: int  # one of equity.BUCKETS
+    postflop_calls: int = 0  # bets this opponent has called on earlier postflop streets
 
 
 @dataclass(frozen=True)
@@ -62,7 +75,9 @@ class DecisionState:
         return tuple(o for o in self.opponents if not o.all_in)
 
 
-def opponent_ranges(ctx: DecisionContext) -> tuple[dict[int, int], int | None]:
+def opponent_ranges(
+    ctx: DecisionContext, narrowing: RangeNarrowing = DEFAULT_NARROWING
+) -> tuple[dict[int, int], int | None]:
     """Range percent per seat from the action log, and the last preflop raiser."""
     pct: dict[int, float] = {s.seat: _BLIND_RANGE for s in ctx.snapshot.seats}
     raises = 0
@@ -77,9 +92,11 @@ def opponent_ranges(ctx: DecisionContext) -> tuple[dict[int, int], int | None]:
             elif action.kind == "call":
                 pct[seat] = _LIMP_RANGE if raises == 0 else _CALL_RANGE[min(raises - 1, 2)]
         elif action.kind in ("bet", "raise"):
-            pct[seat] = max(min(pct[seat], _BET_FLOOR), pct[seat] * _BET_NARROWS)
+            floor, keep = narrowing.bet_floor, narrowing.bet_narrows
+            pct[seat] = max(min(pct[seat], floor), pct[seat] * keep)
         elif action.kind == "call":
-            pct[seat] *= _CALL_NARROWS
+            floor, keep = narrowing.call_floor, narrowing.call_narrows
+            pct[seat] = max(min(pct[seat], floor), pct[seat] * keep)
     return {seat: nearest_bucket(p) for seat, p in pct.items()}, raiser
 
 
@@ -93,10 +110,24 @@ def _in_position(ctx: DecisionContext) -> bool:
     return bool(left) and left[-1] == ctx.seat
 
 
-def build_state(ctx: DecisionContext) -> DecisionState:
+def postflop_calls(ctx: DecisionContext) -> dict[int, int]:
+    """Bets each seat has called on postflop streets before the current one."""
+    calls: dict[int, int] = {}
+    streets = ctx.history_streets or ("preflop",) * len(ctx.history)
+    current = ctx.snapshot.street
+    for (seat, action), street in zip(ctx.history, streets, strict=True):
+        if street not in ("preflop", current) and action.kind == "call":
+            calls[seat] = calls.get(seat, 0) + 1
+    return calls
+
+
+def build_state(
+    ctx: DecisionContext, narrowing: RangeNarrowing = DEFAULT_NARROWING
+) -> DecisionState:
     snap = ctx.snapshot
     me = next(s for s in snap.seats if s.seat == ctx.seat)
-    ranges, raiser = opponent_ranges(ctx)
+    ranges, raiser = opponent_ranges(ctx, narrowing)
+    calls = postflop_calls(ctx)
     to_call = ctx.legal.call_amount
     pot_before = snap.pot - to_call
     bet_ratio = to_call / pot_before if to_call > 0 and pot_before > 0 else 0.0
@@ -107,7 +138,7 @@ def build_state(ctx: DecisionContext) -> DecisionState:
             if s.seat != ctx.seat and s.bet == top_bet and s.in_hand:
                 ranges[s.seat] = nearest_bucket(max(ranges[s.seat] * keep, _SIZE_FLOOR))
     opponents = tuple(
-        Opponent(s.seat, s.position, s.stack, s.all_in, ranges[s.seat])
+        Opponent(s.seat, s.position, s.stack, s.all_in, ranges[s.seat], calls.get(s.seat, 0))
         for s in snap.seats
         if s.in_hand and s.seat != ctx.seat
     )

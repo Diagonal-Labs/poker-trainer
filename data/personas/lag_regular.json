@@ -3,7 +3,7 @@
  "id": "lag_regular",
  "name": "Loose-aggressive regular",
  "description": "Wide, aggressive regular.",
- "version": 1,
+ "version": 2,
  "skillLevel": 3,
  "preflop": {
   "chart": "l3_lag"
@@ -35,7 +35,16 @@
   ]
  },
  "biases": {
-  "aggression": 0.5
+  "aggression": 1.0,
+  "sizingStyle": {
+   "favoredSizes": [
+    "bet_33",
+    "bet_66",
+    "bet_100",
+    "raise_3x"
+   ],
+   "strength": 0.3
+  }
  },
  "tempo": {
   "minSeconds": 0.5,

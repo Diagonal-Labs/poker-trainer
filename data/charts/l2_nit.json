@@ -13,7 +13,7 @@
       ]
      },
      "ranges": {
-      "raise": "66+,A9s+,KQs,ATo+,KJs:0.2"
+      "raise": "66+,A9s+,KQs,ATo+,KJs:0.6"
      }
     },
     {
@@ -23,7 +23,7 @@
       ]
      },
      "ranges": {
-      "raise": "55+,A7s+,KTs+,ATo+,KQo,KJo:0.75"
+      "raise": "55+,A7s+,KTs+,ATo+,KQo,KJo:0.9"
      }
     },
     {
@@ -33,7 +33,7 @@
       ]
      },
      "ranges": {
-      "raise": "55+,A4s+,K9s+,QTs+,A8o+,KTo+"
+      "raise": "55+,A4s+,K9s+,QTs+,A8o+,KTo+,A7o:0.25"
      }
     },
     {
@@ -43,12 +43,12 @@
       ]
      },
      "ranges": {
-      "raise": "44+,A3s+,K7s+,Q9s+,A5o+,K9o+,QJo,A2s:0.75"
+      "raise": "44+,A2s+,K7s+,Q9s+,A5o+,K9o+,QJo,JTs:0.7"
      }
     },
     {
      "ranges": {
-      "raise": "55+,A3s+,K8s+,QTs+,A7o+,KTo+,QJo:0.15"
+      "raise": "55+,A3s+,K8s+,QTs+,A7o+,KTo+,QJo:0.4"
      }
     }
    ]
@@ -62,14 +62,14 @@
       ]
      },
      "ranges": {
-      "raise": "66+,ATs+,AQo+,KQs:0.9",
-      "call": "55-22,A9s-A2s,KJs-K2s,Q2s+,J2s+,T2s+,92s+,82s+,72s+,62s+,52s+,42s+,32s,AJo-A2o,K2o+,Q2o+,J2o+,T2o+,92o+,82o+,72o+,62o+,52o+,42o+,32o,KQs:0.1"
+      "raise": "66+,ATs+,KQs,AQo+,AJo:0.05",
+      "call": "55-22,A9s-A2s,KJs-K2s,Q2s+,J2s+,T2s+,92s+,82s+,72s+,62s+,52s+,42s+,32s,ATo-A2o,K2o+,Q2o+,J2o+,T2o+,92o+,82o+,72o+,62o+,52o+,42o+,32o,AJo:0.95"
      }
     },
     {
      "ranges": {
-      "raise": "66+,ATs+,AQo+,KQs:0.9",
-      "call": "55,A9s-A7s,KJs-KTs,AJo-ATo,KQo,KJo:0.35,KQs:0.1"
+      "raise": "66+,ATs+,KQs,AQo+,AJo:0.05",
+      "call": "55,A9s-A7s,KJs-KTs,ATo,KQo,AJo:0.95,KJo:0.5"
      }
     }
    ]
@@ -83,8 +83,8 @@
       ]
      },
      "ranges": {
-      "3bet": "77+,AQs+,AJs:0.25",
-      "call": "66,ATs,KQs,AQo+,AJs:0.75,AJo:0.45"
+      "3bet": "77+,AQs+,AJs:0.4",
+      "call": "66,ATs,KQs,AQo+,AJs:0.6,AJo:0.55"
      }
     },
     {
@@ -94,14 +94,14 @@
       ]
      },
      "ranges": {
-      "3bet": "77+,ATs+,AKo,AQo:0.45",
-      "call": "66-55,A9s-A7s,KTs+,AJo-ATo,KJo+,A9o:0.8,AQo:0.55"
+      "3bet": "77+,ATs+,AKo,AQo:0.5",
+      "call": "66-55,A9s-A7s,KTs+,AJo-ATo,KJo+,A9o:0.9,AQo:0.5"
      }
     },
     {
      "ranges": {
-      "3bet": "77+,ATs+,AKo,AQo:0.45",
-      "call": "66,A9s-A8s,KJs+,AJo-ATo,KQo,KTs:0.55,AQo:0.55"
+      "3bet": "77+,ATs+,AKo,AQo:0.5",
+      "call": "66,A9s-A8s,KJs+,AJo-ATo,KQo,KTs:0.85,AQo:0.5"
      }
     }
    ]
@@ -110,8 +110,8 @@
    "rules": [
     {
      "ranges": {
-      "4bet": "77+,AJs+,AKo:0.4",
-      "call": "66,ATs,KQs,AQo-AJo,AKo:0.6,ATo:0.4"
+      "4bet": "TT+,99:0.5",
+      "call": "88-77,AJs+,AKo,ATs:0.75,99:0.5"
      }
     }
    ]
@@ -120,8 +120,8 @@
    "rules": [
     {
      "ranges": {
-      "5bet": "77+,AKs:0.2",
-      "call": "AQs-ATs,AKo,AKs:0.8,AQo:0.5"
+      "5bet": "TT+,99:0.5",
+      "call": "88-77,AJs+,AKo:0.55,99:0.5"
      }
     }
    ]

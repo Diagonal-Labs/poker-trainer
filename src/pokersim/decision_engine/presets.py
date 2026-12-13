@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from pokersim.decision_engine.decision_state import DEFAULT_NARROWING, RangeNarrowing
 from pokersim.schemas.persona import Persona
 
 
@@ -22,6 +23,7 @@ class Tuning:
     equity_samples: int
     preflop: dict[str, Any]  # hand-category cutoffs and equities for a bot that forgot its chart
     bias_scales: dict[str, float]  # slider name -> pot units at a slider value of 1
+    narrowing: RangeNarrowing = DEFAULT_NARROWING  # how postflop actions narrow opponent ranges
 
     @classmethod
     def from_data(cls, presets: dict[str, Any], bias_scales: dict[str, Any]) -> Tuning:
@@ -35,7 +37,18 @@ class Tuning:
             bias_scales={
                 name: float(v["potUnits"]) for name, v in bias_scales.items() if "potUnits" in v
             },
+            narrowing=_narrowing(presets.get("opponentRanges", {})),
         )
+
+
+def _narrowing(data: dict[str, Any]) -> RangeNarrowing:
+    d = RangeNarrowing()
+    return RangeNarrowing(
+        bet_narrows=float(data.get("betNarrows", d.bet_narrows)),
+        call_narrows=float(data.get("callNarrows", d.call_narrows)),
+        bet_floor=float(data.get("betFloor", d.bet_floor)),
+        call_floor=float(data.get("callFloor", d.call_floor)),
+    )
 
 
 @dataclass(frozen=True)

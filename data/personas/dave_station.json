@@ -3,7 +3,7 @@
  "id": "dave_station",
  "name": "Calling station",
  "description": "Calls too much and rarely raises.",
- "version": 1,
+ "version": 2,
  "skillLevel": 2,
  "preflop": {
   "chart": "l2_loose_passive"
@@ -36,7 +36,8 @@
  },
  "biases": {
   "stickiness": 1.0,
-  "aggression": -0.5
+  "aggression": -0.5,
+  "looseness": 0.2
  },
  "tempo": {
   "minSeconds": 0.6,

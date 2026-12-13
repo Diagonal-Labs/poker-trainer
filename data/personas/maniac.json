@@ -3,7 +3,7 @@
  "id": "maniac",
  "name": "Maniac",
  "description": "Raises with almost anything.",
- "version": 1,
+ "version": 2,
  "skillLevel": 2,
  "preflop": {
   "chart": "l2_wide_aggressive"
@@ -35,9 +35,10 @@
   ]
  },
  "biases": {
-  "aggression": 0.9,
+  "aggression": 1.0,
   "riskAversion": -0.6,
-  "stickiness": 0.3
+  "stickiness": 0.0,
+  "looseness": 0.4
  },
  "tempo": {
   "minSeconds": 0.3,

@@ -3,7 +3,7 @@
  "id": "fit_or_fold",
  "name": "Fit-or-fold",
  "description": "Beginner who plays a few strong hands.",
- "version": 1,
+ "version": 2,
  "skillLevel": 1,
  "preflop": {
   "chart": "l1_basic"
@@ -36,8 +36,8 @@
  },
  "biases": {
   "riskAversion": 0.5,
-  "aggression": -0.2,
-  "stickiness": -0.4
+  "stickiness": -0.2,
+  "aggression": -0.4
  },
  "tempo": {
   "minSeconds": 0.8,

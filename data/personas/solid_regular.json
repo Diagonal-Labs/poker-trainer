@@ -3,7 +3,7 @@
  "id": "solid_regular",
  "name": "Solid regular",
  "description": "Tight-aggressive regular.",
- "version": 1,
+ "version": 2,
  "skillLevel": 3,
  "preflop": {
   "chart": "l3_solid"
@@ -35,7 +35,16 @@
   ]
  },
  "biases": {
-  "aggression": 0.5
+  "aggression": 0.8,
+  "sizingStyle": {
+   "favoredSizes": [
+    "bet_33",
+    "bet_66",
+    "raise_3x"
+   ],
+   "strength": 0.4
+  },
+  "tellLeakage": 0.1
  },
  "tempo": {
   "minSeconds": 0.7,
