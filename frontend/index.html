@@ -72,7 +72,10 @@
   aside h3 { margin:0 0 6px; font-size:14px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
   .log div { padding:2px 0; border-bottom:1px solid #14221a; font-size:13px; }
   .log .street { color:var(--gold); margin-top:6px; border:none; font-weight:600; }
-  .reason { color:#7fb0e8; font-size:12px; margin-left:8px; }
+  .hist .hd { color:var(--dim); border:none; font-size:12px; } .hist .board { color:var(--ink); font-weight:600; }
+  .hist .res { color:#7be0a0; border:none; margin-top:6px; } .hist div { display:flex; justify-content:space-between; gap:8px; } .hist .pot { color:var(--dim); font-size:11px; white-space:nowrap; }
+  .histbar { display:flex; gap:6px; margin-bottom:6px; } .histbar select { flex:1; min-width:0; background:#0a140f; color:var(--ink); border:1px solid #2f5b43; border-radius:6px; padding:4px; }
+  .histbar button { padding:4px 10px; }
   .setup { display:grid; gap:6px; margin-bottom:10px; }
   .player { display:grid; grid-template-columns: 90px 1fr; gap:6px; }
   .player input { background:#0a140f; color:var(--ink); border:1px solid #2f5b43; border-radius:6px; padding:4px 6px; min-width:0; }
@@ -88,10 +91,12 @@
   .modal textarea, .modal input[type=text], .modal select { width:100%; background:#10231a; color:var(--ink); border:1px solid #2f5b43; border-radius:8px; padding:8px; font:inherit; }
   .modal .foot { display:flex; justify-content:flex-end; margin-top:16px; }
   [hidden] { display:none !important; }
+  .table.big .seat { width:118px; } .table.big .name { font-size:13px; }
   @media (max-width: 640px) {
     header { padding:8px 10px; gap:8px; } header h1 { font-size:15px; margin-right:4px; }
     header button, header select { padding:6px 10px; }
     main { padding:8px; gap:10px; }
+    .table.big { aspect-ratio: 3/5; } .table.big .seat { width:76px; } .table.big .name { font-size:11px; } .table.big .hole .card { width:18px; height:26px; font-size:9px; } .table.big .hole .card small { font-size:9px; } .table.big .hole { min-height:22px; } .table.big .meta { font-size:10px; } .table.big .plate { padding:3px 3px; }
     .table { aspect-ratio: 3/4; min-height:0; border-width:6px; border-radius:50% / 40%; }
     .seat { width:96px; } .name { font-size:12px; } .meta, .hint { font-size:11px; } .plate { padding:4px 5px; }
     .hole .card { width:22px; height:32px; font-size:11px; } .hole .card small { font-size:11px; } .hole { min-height:28px; }
@@ -111,7 +116,7 @@
 <body>
 <header>
   <h1>Poker trainer</h1>
-  <span class="stat">Stakes <select id="stakes" title="Blinds for this session (starts a new session)"></select> &middot; 6-max</span>
+  <span class="stat">Stakes <select id="stakes" title="Blinds for this session (starts a new session)"></select> &middot; Table <select id="tablesize" title="Players at the table (starts a new session)"></select></span>
   <span class="stat">Hands <b id="hands">0</b></span>
   <span class="stat">Your stack <b id="herostack">-</b></span>
   <span class="stat">Session <b id="net">$0</b></span>
@@ -126,7 +131,7 @@
 <div class="overlay" id="onboarding" role="dialog" aria-modal="true" aria-labelledby="ob-title" hidden>
   <div class="modal">
     <h2 id="ob-title">Welcome to Poker trainer</h2>
-    <p class="status">Practice 6-handed no-limit hold'em against bots with different playing styles. It is play money, and you can't lose anything.</p>
+    <p class="status">Practice no-limit hold'em, from 6 to 10 players at the table against bots with different playing styles. It is play money, and you can't lose anything.</p>
     <h4>How to play</h4>
     <ul>
       <li>You are the seat at the bottom. When it is your turn, buttons appear under the table: Fold, Check, Call, or a bet/raise with a slider and size shortcuts (1/3 pot, 2/3 pot, pot, all-in).</li>
@@ -138,7 +143,7 @@
       <dt>Pot</dt><dd>All the money in the middle so far, including bets still in front of players.</dd>
       <dt>Your stack</dt><dd>The money you have behind, not counting what you already bet this hand.</dd>
       <dt>Session</dt><dd>Your total profit or loss since the session started.</dd>
-      <dt>Position (UTG, HJ, CO, BTN, SB, BB)</dt><dd>Where each player sits relative to the dealer button (D). Acting later is an advantage. Positions rotate every hand.</dd>
+      <dt>Position (UTG, UTG+1, LJ, HJ, CO, BTN, SB, BB)</dt><dd>Where each player sits relative to the dealer button (D). Acting later is an advantage. Positions rotate every hand.</dd>
     </dl>
     <h4>The opponents</h4>
     <p>Each opponent has a name and a playing style. You can change either in the Players panel; changes apply from the next hand.</p>
@@ -146,7 +151,9 @@
     <h4>Things to try</h4>
     <ul>
       <li>The Coach panel shows your equity (chance to win) at each decision, what you need to call profitably, and how your preflop play compares with a solid player's chart. It is guidance, not a solver, and you can switch it off.</li>
-      <li>Click an opponent at the table (or tick "Show all opponents' cards" in the side panel) to peek at their cards. "Debug tools" also shows a short reason for each bot action. Both are handy for learning why a bot played a hand that way, but they are not available at a real table, so don't rely on them.</li>
+      <li>Click an opponent at the table (or tick "Show all opponents' cards" in the side panel) to peek at their cards. It is handy for learning, but not available at a real table, so don't rely on it.</li>
+      <li>The Hand history panel lists every action, the board and the showdown for this hand and your recent hands. Use Copy to paste a hand into your feedback.</li>
+      <li>Pick 6 to 10 players from the Table menu at the top. Bigger tables start a new session. The Coach's preflop chart only covers 6-handed tables; at other sizes you still get equity.</li>
       <li>"Reset my data" in the header deletes your saved session and settings from this browser.</li>
     </ul>
     <div class="foot"><button class="primary" id="ob-close">Got it, let's play</button></div>
@@ -181,15 +188,12 @@
     <div class="setup" id="setup"></div>
     <label class="opt"><input type="checkbox" id="peekall"> Show all opponents' cards</label>
     <div class="hint">Or click one opponent at the table to peek at just their cards.</div>
-    <label class="opt"><input type="checkbox" id="debug"> Debug tools (show why bots acted)</label>
-    <div id="debugtools" hidden>
-      <label class="opt"><input type="checkbox" id="reasons"> Show why bots acted</label>
-    </div>
     <h3>Coach</h3>
     <label class="opt"><input type="checkbox" id="coach" checked> Show feedback on my decisions</label>
     <div class="coach" id="coachbox"></div>
-    <h3>Hand log</h3>
-    <div class="log" id="log"></div>
+    <h3>Hand history</h3>
+    <div class="histbar"><select id="histsel" aria-label="Which hand"></select><button id="histcopy" title="Copy this hand as text">Copy</button></div>
+    <div class="log hist" id="log"></div>
   </aside>
 </main>
 <script>
@@ -199,30 +203,54 @@ const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const STAKES = [[1, 2], [1, 3], [2, 5], [5, 5], [5, 10]];  // [small blind, big blind]
 const BUYIN_BB = 100;  // everyone starts with 100 big blinds
 const stakeOf = () => (session && session.blinds) || [1, 2];
-// Seat positions (percent of the table), hero (seat 0) at the bottom, clockwise.
-const POS = [[50, 92], [10, 70], [10, 24], [50, 9], [90, 24], [90, 70]];
-const BETPOS = [[50, 70], [26, 62], [26, 32], [50, 27], [74, 32], [74, 62]];
-// Where the deck sits for each dealer seat: beside the dealer, never over the pot or the board.
-const DECKS = [[62, 80], [21, 78], [21, 17], [61, 17], [79, 17], [79, 78]];
+const SIZES = [6, 7, 8, 9, 10];  // players at the table, the player included
+// Seat positions (percent of the table), hero (seat 0) at the bottom, clockwise. Six-handed keeps
+// hand-tuned spots; other sizes spread the seats evenly round the oval.
+const POS6 = [[50, 92], [10, 70], [10, 24], [50, 9], [90, 24], [90, 70]];
+const BETPOS6 = [[50, 70], [26, 62], [26, 32], [50, 27], [74, 32], [74, 62]];
+const DECKS6 = [[62, 80], [21, 78], [21, 17], [61, 17], [79, 17], [79, 78]];
+function ring(n, rx, ry) {
+  return Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n; return [50 - rx * Math.sin(a), 50.5 + ry * Math.cos(a)]; });
+}
+const LAYOUTS = {};
+function layout(n) {
+  if (!LAYOUTS[n]) {
+    if (n === 6) LAYOUTS[n] = { pos: POS6, bet: BETPOS6, deck: DECKS6 };
+    else {
+      const pos = ring(n, 41, 41).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+      const bet = ring(n, 25, 22);
+      // the deck sits just clockwise of the dealer, nearer the rim than the bets
+      const deck = Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * (i + 0.28) / n; return [50 - 31 * Math.sin(a), 50.5 + 31 * Math.cos(a)]; });
+      LAYOUTS[n] = { pos, bet, deck };
+    }
+  }
+  return LAYOUTS[n];
+}
+const sizeOf = () => (session && session.size) || 6;
+const seatList = () => Array.from({ length: sizeOf() }, (_, i) => i);
 // Each seat is a person with a name; the playing style (a persona) is a separate setting.
 const DEFAULT_PLAYERS = [
   { name: "Walt", style: "nit" }, { name: "Dave", style: "dave_station" }, { name: "Priya", style: "lag_regular" },
   { name: "Tony", style: "maniac" }, { name: "Linda", style: "solid_regular" },
+  { name: "Marcus", style: "fit_or_fold" }, { name: "Nina", style: "solid_regular" },
+  { name: "Omar", style: "dave_station" }, { name: "Gina", style: "lag_regular" },
 ];
 const clonePlayers = (list) => list.map((p) => ({ name: p.name, style: p.style }));
+// The opponents for a table of n players: the names and styles chosen so far, then the defaults.
+const playersFor = (list, n) => clonePlayers(Array.from({ length: n - 1 }, (_, i) => list[i] || DEFAULT_PLAYERS[i]));
 
 let personas = [];
 let session = null;   // { seed, handNumber, button, stacks, players, pending, hands, net }
 let view = null;      // the last response
 let actions = [];     // actions of the current hand
-let reasons = {};     // event index -> why a bot acted
+let histPick = "current";  // which hand the history panel shows
 let display = null;   // what is drawn right now (it lags the server while animating)
 let busy = false;
 let peekSeats = new Set(); // seats the player clicked to peek at, for this hand
 let skip = false;
 let factor = 1;       // animation speed: 0 is instant
 
-function save() { try { localStorage.setItem("pokersim", JSON.stringify({ session, actions, reasons })); } catch (e) { /* storage may be unavailable */ } }
+function save() { try { localStorage.setItem("pokersim", JSON.stringify({ session, actions })); } catch (e) { /* storage may be unavailable */ } }
 function load() { try { return JSON.parse(localStorage.getItem("pokersim")); } catch (e) { return null; } }
 
 // ---- sound: small synthesized effects, no audio files ------------------------------------------
@@ -299,23 +327,25 @@ async function api(path, body) {
 }
 
 function seatsPayload() {
-  return [0, 1, 2, 3, 4, 5].map((i) => (i === 0
+  return seatList().map((i) => (i === 0
     ? { seat: 0, personaId: null, stack: session.stacks[0] }
     : { seat: i, personaId: session.players[i - 1].style, name: session.players[i - 1].name, stack: session.stacks[i] }));
 }
 
-function newSession(blinds) {
-  const chosen = session && session.pending ? clonePlayers(session.pending) : clonePlayers(DEFAULT_PLAYERS);
+async function newSession(blinds, size) {
+  while (busy) { skip = true; await new Promise((r) => setTimeout(r, 30)); }  // let a running animation finish first
+  const n = size || sizeOf();
+  const chosen = playersFor(session && session.pending ? session.pending : DEFAULT_PLAYERS, n);
   const stake = blinds || stakeOf();
-  session = { seed: Math.floor(Math.random() * 1e9), handNumber: 0, button: 5, hands: 0, net: 0, blinds: stake,
-    stacks: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, BUYIN_BB * stake[1]])), players: chosen, pending: clonePlayers(chosen) };
+  session = { seed: Math.floor(Math.random() * 1e9), handNumber: 0, button: n - 1, hands: 0, net: 0, blinds: stake, size: n, history: [],
+    stacks: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, BUYIN_BB * stake[1]])), players: chosen, pending: clonePlayers(chosen) };
   display = null;
-  renderStakes();
+  renderStakes(); renderSizes();
   renderSetup();
   startHand();
 }
 
-async function startHand() { actions = []; reasons = {}; peekSeats = new Set(); $("banner").hidden = true; await step(null); }
+async function startHand() { actions = []; histPick = "current"; peekSeats = new Set(); $("banner").hidden = true; await step(null); }
 
 async function step(action) {
   if (busy) return;
@@ -326,7 +356,6 @@ async function step(action) {
     const asked = peekList();
     const v = await api("/api/hand", { seed: session.seed, handNumber: session.handNumber, button: session.button, seats: seatsPayload(), actions: next, seen, peek: asked });
     actions = v.actions;
-    for (const e of v.events) if (e.reason) reasons[e.index] = e.reason;
     view = v; save();
     await present(v);
     if (JSON.stringify(asked) !== JSON.stringify(peekList())) await peekRefresh();
@@ -337,7 +366,7 @@ async function step(action) {
 }
 
 function peekList() {
-  if ($("peekall").checked) return [1, 2, 3, 4, 5];
+  if ($("peekall").checked) return seatList().slice(1);
   return [...peekSeats].sort();
 }
 
@@ -362,6 +391,7 @@ function nextHand() {
   const n = view.next;
   session.players = clonePlayers(session.pending);  // name and style changes apply from this hand
   renderSetupNote();
+  session.history = [...(session.history || []), recordOf(view, view.events.length, session.hands + 1)].slice(-HISTORY_KEEP);
   session.net += view.result.payoffs[view.hero];
   session.stacks = n.stacks; session.button = n.button; session.handNumber = n.handNumber; session.hands += 1;
   startHand();
@@ -580,13 +610,14 @@ function render(opts) {
   $("pot").textContent = display.pot ? "Pot $" + display.pot : "";
   const pc = $("potchips"); pc.innerHTML = "";
   if (display.pot - onTable > 0) pc.appendChild(chipsEl(display.pot - onTable, "big"));
-  const deckAt = DECKS[view.seats.find((x) => x.isButton).seat];
+  t.classList.toggle("big", sizeOf() > 6);
+  const deckAt = layout(sizeOf()).deck[view.seats.find((x) => x.isButton).seat];
   $("deck").style.left = deckAt[0] + "%"; $("deck").style.top = deckAt[1] + "%";
   const board = $("board"); board.innerHTML = "";
   display.board.forEach((c, i) => board.appendChild(cardEl(c, animated() && i === display.newCard ? " deal-in" : "")));
   const info = statics();
   for (const seatNo of Object.keys(display.seats)) {
-    const i = Number(seatNo), d = display.seats[i], s = info[i], spot = POS[i];
+    const i = Number(seatNo), d = display.seats[i], s = info[i], spot = layout(sizeOf()).pos[i];
     const el = document.createElement("div");
     el.dataset.seat = i;
     el.className = "seat" + (i === view.hero ? " hero" : "") + (d.inHand ? "" : " folded") + (display.acting === i ? " acting" : "");
@@ -610,7 +641,7 @@ function render(opts) {
     if (d.bet > 0) {
       const b = document.createElement("div"); b.className = "bet";
       b.appendChild(chipsEl(d.bet, "small")); const amt = document.createElement("span"); amt.className = "amt"; amt.textContent = "$" + d.bet; b.appendChild(amt);
-      b.style.left = BETPOS[i][0] + "%"; b.style.top = BETPOS[i][1] + "%"; t.appendChild(b);
+      const bp = layout(sizeOf()).bet[i]; b.style.left = bp[0] + "%"; b.style.top = bp[1] + "%"; t.appendChild(b);
     }
   }
   $("herostack").textContent = "$" + display.seats[view.hero].stack;
@@ -619,20 +650,6 @@ function render(opts) {
   $("hands").textContent = session.hands + (display.done ? 1 : 0);
   renderLog(); renderCoach();
   if ((!busy || display.status) && !(opts && opts.keepControls)) renderActions();
-}
-
-function describe(e) {
-  const who = statics()[e.seat].name;
-  switch (e.kind) {
-    case "fold": return who + " folds";
-    case "check": return who + " checks";
-    case "call": return who + " calls";
-    case "bet": return who + " bets $" + e.amount;
-    case "raise": return who + " raises to $" + e.amount;
-    case "show": return who + " shows";
-    case "muck": return who + " mucks";
-    default: return null;
-  }
 }
 
 // ---- coach: equity at each decision, and the preflop action against a reference chart ----------------
@@ -660,6 +677,7 @@ function coachItem(f) {
     add("", VERDICT[f.chart.verdict] + ".");
     add("small", "Chart for " + f.chart.hand + " from " + POSNAME[f.chart.position] + " facing " + SPOTNAME[f.chart.spot] + ": " + mix + ".");
   }
+  if (f.chartNote) add("small", f.chartNote);
   const need = f.requiredEquity === null ? "" : "; needs " + pct(f.requiredEquity) + " to call profitably";
   add("small", "Equity about " + pct(f.equity) + " against " + f.opponents + (f.opponents === 1 ? " opponent" : " opponents") + need + ".");
   return el;
@@ -681,18 +699,103 @@ $("coach").onchange = () => {
   renderCoach();
 };
 
+// ---- hand history: what happened in a hand (never why a bot did it) ----------------------------
+const HISTORY_KEEP = 25;  // finished hands remembered per session
+const STREET_CARDS = { flop: 3, turn: 4, river: 5 };
+const money = (n) => "$" + n;
+
+// A hand as plain data: who sat where, every action, the board and the result.
+function recordOf(v, shown, number) {
+  return {
+    number, blinds: stakeOf(),
+    seats: v.seats.map((s) => ({ seat: s.seat, name: s.name, position: s.position, start: session.stacks[s.seat], cards: s.cards, hero: s.seat === v.hero })),
+    events: v.events.slice(0, shown).filter((e) => e.kind !== "runout").map((e) => ({ seat: e.seat, street: e.street, kind: e.kind, amount: e.amount, put: e.put, pot: e.potAfter })),
+    board: v.board, result: v.complete && shown >= v.events.length ? v.result : null,
+  };
+}
+
+// The lines of a hand's history. Each line is { cls, text, pot }.
+function handLines(rec, board) {
+  const out = [];
+  const by = {}; for (const s of rec.seats) by[s.seat] = s;
+  const stack = {}; for (const s of rec.seats) stack[s.seat] = s.start;
+  const who = (seat) => (by[seat].hero ? "You" : by[seat].name);
+  const add = (cls, text, pot) => out.push({ cls, text, pot });
+  const me = rec.seats.find((s) => s.hero);
+  add("hd", "Hand " + rec.number + " \u00b7 blinds " + money(rec.blinds[0]) + "/" + money(rec.blinds[1]) + " \u00b7 you are " + me.position + (me.cards ? " with " + fmtCards(me.cards) : ""));
+  const blind = (pos, amt) => { const s = rec.seats.find((x) => x.position === pos); if (s) { stack[s.seat] -= Math.min(amt, s.start); add("", who(s.seat) + " (" + pos + ") posts " + (pos === "SB" ? "the small" : "the big") + " blind " + money(Math.min(amt, s.start))); } };
+  blind("SB", rec.blinds[0]); blind("BB", rec.blinds[1]);
+  const ORDER = ["preflop", "flop", "turn", "river"];
+  let street = null, showdown = false;
+  const header = (st) => { street = st; const n = STREET_CARDS[st]; add("street", st.toUpperCase() + (st === "preflop" ? "" : "  " + (n > 3 ? fmtCards(board.slice(n - 1, n)) + "   board: " : "") + fmtCards(board.slice(0, n)))); };
+  const goto = (st) => { for (let k = street ? ORDER.indexOf(street) + 1 : 0; k <= ORDER.indexOf(st); k++) header(ORDER[k]); };
+  const lastDealt = () => (board.length >= 5 ? "river" : board.length === 4 ? "turn" : board.length >= 3 ? "flop" : "preflop");
+  goto("preflop");
+  for (const e of rec.events) {
+    if (e.kind === "show" || e.kind === "muck") {
+      if (!showdown) { showdown = true; goto(lastDealt()); add("street", "SHOWDOWN"); }
+      const cards = by[e.seat].cards;
+      add("", e.kind === "show" ? who(e.seat) + " shows " + (cards ? fmtCards(cards) : "their hand") : who(e.seat) + " mucks");
+      continue;
+    }
+    goto(e.street);
+    stack[e.seat] -= e.put;
+    const allIn = stack[e.seat] === 0 && e.put > 0 ? " (all-in)" : "";
+    const text = e.kind === "fold" ? "folds" : e.kind === "check" ? "checks" : e.kind === "call" ? "calls " + money(e.put) : e.kind === "bet" ? "bets " + money(e.amount) : "raises to " + money(e.amount);
+    add("", who(e.seat) + " " + text + allIn, e.put > 0 ? e.pot : undefined);
+  }
+  // an all-in run-out deals the rest of the board after the last action
+  if (rec.result && !showdown) goto(lastDealt());
+  if (rec.result) {
+    const winners = Object.entries(rec.result.payoffs).filter(([, n]) => n > 0).map(([seat, n]) => who(Number(seat)) + " win" + (who(Number(seat)) === "You" ? "" : "s") + " " + money(n));
+    add("res", (winners.length ? winners.join(", ") : "No winner") + (rec.result.wentToShowdown ? "" : " (everyone else folded)"));
+    const net = rec.result.payoffs[me.seat];
+    add("hd", net > 0 ? "You won " + money(net) : net < 0 ? "You lost " + money(-net) : "You broke even");
+  }
+  return out;
+}
+
+function historyChoice() {
+  if (histPick !== "current" && session && session.history) {
+    const rec = session.history.find((r) => String(r.number) === histPick);
+    if (rec) return { rec, board: rec.board };
+  }
+  if (!view || !display) return null;
+  return { rec: recordOf(view, display.shown, session.hands + 1), board: display.board };
+}
+
+function renderHistoryPicker() {
+  const sel = $("histsel"); sel.innerHTML = "";
+  const cur = document.createElement("option"); cur.value = "current"; cur.textContent = "This hand"; sel.appendChild(cur);
+  for (const r of [...(session.history || [])].reverse()) {
+    const me = r.result ? r.result.payoffs[r.seats.find((x) => x.hero).seat] : 0;
+    const o = document.createElement("option"); o.value = String(r.number);
+    o.textContent = "Hand " + r.number + " (" + (me >= 0 ? "+" : "-") + "$" + Math.abs(me) + ")"; sel.appendChild(o);
+  }
+  sel.value = histPick;
+  if (sel.value !== histPick) { histPick = "current"; sel.value = "current"; }
+}
+
 function renderLog() {
   const log = $("log"); log.innerHTML = "";
-  let street = null;
-  for (const e of view.events.slice(0, display.shown)) {
-    const text = describe(e); if (!text) continue;
-    if (e.street !== street) { street = e.street; const h = document.createElement("div"); h.className = "street"; h.textContent = street.toUpperCase(); log.appendChild(h); }
-    const d = document.createElement("div"); d.textContent = text;
-    if ($("debug").checked && $("reasons").checked && reasons[e.index]) { const r = document.createElement("span"); r.className = "reason"; r.textContent = reasons[e.index]; d.appendChild(document.createElement("br")); d.appendChild(r); }
+  const pick = historyChoice(); if (!pick) return;
+  if ($("histsel").options.length !== (session.history || []).length + 1 || $("histsel").value !== histPick) renderHistoryPicker();
+  for (const l of handLines(pick.rec, pick.board)) {
+    const d = document.createElement("div"); if (l.cls) d.className = l.cls;
+    d.textContent = l.text;
+    if (l.pot !== undefined) { const p = document.createElement("span"); p.className = "pot"; p.textContent = "pot " + money(l.pot); d.appendChild(p); }
     log.appendChild(d);
   }
-  log.scrollTop = log.scrollHeight;
+  if (histPick === "current") log.scrollTop = log.scrollHeight; else log.scrollTop = 0;
 }
+$("histsel").onchange = () => { histPick = $("histsel").value; renderLog(); };
+$("histcopy").onclick = async () => {
+  const pick = historyChoice(); if (!pick) return;
+  const text = handLines(pick.rec, pick.board).map((l) => l.text + (l.pot !== undefined ? " (pot " + money(l.pot) + ")" : "")).join("\n");
+  const btn = $("histcopy");
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch (e) { btn.textContent = "Copy failed"; }
+  setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+};
 
 function renderBanner() {
   const b = $("banner");
@@ -739,7 +842,7 @@ function renderActions() {
 function renderSetup() {
   const box = $("setup"); box.innerHTML = "";
   if (!session) return;
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i < sizeOf(); i++) {
     const row = document.createElement("div"); row.className = "player";
     const name = document.createElement("input"); name.type = "text"; name.maxLength = 20; name.value = session.pending[i - 1].name;
     name.placeholder = "Name"; name.title = "Seat " + i + " name";
@@ -769,23 +872,23 @@ function renderSetupNote() {
   note.textContent = changed ? "Changes apply from the next hand." : "Pick a name and a playing style for each seat.";
 }
 
-$("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset.")) newSession(); };
-function applyDebug() {
-  const on = $("debug").checked;
-  $("debugtools").hidden = !on;
-  document.body.classList.toggle("debug", on);
+function renderSizes() {
+  const sel = $("tablesize"); sel.innerHTML = "";
+  SIZES.forEach((n) => { const o = document.createElement("option"); o.value = n; o.textContent = n + " players"; if (n === sizeOf()) o.selected = true; sel.appendChild(o); });
 }
-$("debug").onchange = () => {
-  try { localStorage.setItem("pokersim-debug", $("debug").checked ? "1" : "0"); } catch (e) { /* ignore */ }
-  applyDebug(); if (view && display) renderLog();
+$("tablesize").onchange = () => {
+  const n = Number($("tablesize").value);
+  if (confirm("Switch to a " + n + "-player table? This starts a new session with fresh stacks.")) newSession(null, n);
+  else renderSizes();
 };
+
+$("newsession").onclick = () => { if (confirm("Start a new session? Stacks reset.")) newSession(); };
 const SAVED_KEYS = ["pokersim", "pokersim-sound", "pokersim-speed", "pokersim-debug", "pokersim-coach", "pokersim-onboarded"];
 $("resetbtn").onclick = () => {
   if (!confirm("Delete your saved session, names, settings and the welcome screen flag from this browser? This cannot be undone.")) return;
   try { SAVED_KEYS.forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
   location.reload();
 };
-$("reasons").onchange = () => view && display && renderLog();
 $("peekall").onchange = () => peekRefresh();
 $("sound").onchange = () => { try { localStorage.setItem("pokersim-sound", $("sound").checked ? "1" : "0"); } catch (e) { /* ignore */ } };
 $("table").addEventListener("click", () => { skip = true; });
@@ -843,24 +946,21 @@ $("rp-form").onsubmit = async (ev) => {
   try { const sd = localStorage.getItem("pokersim-sound"); if (sd !== null) $("sound").checked = sd === "1"; } catch (e) { /* ignore */ }
   try { const co = localStorage.getItem("pokersim-coach"); if (co !== null) $("coach").checked = co === "1"; } catch (e) { /* ignore */ }
   try { const sp = localStorage.getItem("pokersim-speed"); if (sp !== null) { $("speed").value = sp; factor = Number(sp); } } catch (e) { /* ignore */ }
-  try {
-    const dbg = localStorage.getItem("pokersim-debug") === "1" || new URLSearchParams(location.search).has("debug");
-    $("debug").checked = dbg;
-  } catch (e) { /* ignore */ }
-  applyDebug();
   personas = await api("/api/personas");
   let onboarded = false;
   try { onboarded = localStorage.getItem("pokersim-onboarded") === "1"; } catch (e) { /* ignore */ }
   if (!onboarded) showOnboarding();
   const saved = load();
   if (saved && saved.session && saved.session.net !== undefined) {
-    session = saved.session; actions = saved.actions || []; reasons = saved.reasons || {};
+    session = saved.session; actions = saved.actions || [];
     if (!session.players) {  // a session saved before names were separate from styles
       session.players = (session.opponents || DEFAULT_PLAYERS.map((p) => p.style)).map((st, i) => ({ name: DEFAULT_PLAYERS[i].name, style: st }));
       session.pending = clonePlayers(session.players);
     }
+    if (!session.size) session.size = 6;  // a session saved before table sizes
+    if (!session.history) session.history = [];
     if (!session.blinds) session.blinds = [1, 2];  // a session saved before stakes could be chosen
-    renderStakes();
+    renderStakes(); renderSizes();
     renderSetup();
     await step(null);
   } else { newSession(); }

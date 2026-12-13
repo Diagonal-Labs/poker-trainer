@@ -44,6 +44,7 @@ from pokersim.storage.persona_library import PersonaLibrary
 REBUY_BB = 100  # a busted seat is topped up to this many big blinds for the next hand
 HUMAN_NAME = "You"
 REFERENCE_CHART = "l3_solid"  # the chart the player's preflop choices are compared with
+REFERENCE_TABLE_SIZE = 6  # the chart is tuned for six-handed play; other sizes get no chart check
 
 
 class _World:
@@ -87,22 +88,15 @@ def personas(data_dir: Path) -> list[dict[str, object]]:
     return out
 
 
-def _reason(bot: BotSeat, street: str, action: Action) -> tuple[str, float] | None:
-    """Why the bot acted, and how close the decision was (0 obvious, up to 1 a coin flip)."""
+def _closeness(bot: BotSeat, street: str) -> float | None:
+    """How close the bot's latest decision was (0 obvious, up to 1 a coin flip), used only to pace
+    its thinking time. The reasoning itself is never sent to the page."""
     if street == "preflop" and bot.records:
         r = bot.records.pop(0)
-        odds = " ".join(f"{a} {p:.0%}" for a, p in r.probabilities.items() if p > 0)
-        close = 1 - max(r.probabilities.values(), default=0.5)
-        if not r.chart_used:
-            return f"{r.hand} {r.spot.spot}: forgot the chart: {odds}", close
-        return f"{r.hand} {r.spot.spot}, chart rule {r.rule_index}: {odds}", close
+        return 1 - max(r.probabilities.values(), default=0.5)
     if street != "preflop" and bot.postflop_records:
         q = bot.postflop_records.pop(0)
-        top = sorted(q.probabilities.items(), key=lambda kv: -kv[1])[:3]
-        odds = " ".join(f"{a} {p:.0%}" for a, p in top)
-        flags = f" [{','.join(q.perception.flags)}]" if q.perception.flags else ""
-        text = f"sees {q.perception.category}, equity {q.perception.equity:.2f}{flags}: {odds}"
-        return text, 1 - max(q.probabilities.values(), default=0.5)
+        return 1 - max(q.probabilities.values(), default=0.5)
     return None
 
 
@@ -137,18 +131,18 @@ def play(req: HandRequest, data_dir: Path) -> HandResponse:
     seen = len(actions) if req.seen is None else min(req.seen, len(actions))
     tables: dict[int, TableOut] = {}  # event index -> the table right after that action
     hand = start_hand(setup, req.seed, req.handNumber)
-    before = _table(hand)
+    start = before = _table(hand)
     coaching: list[HeroFeedback] = []
+    reference = world.reference if len(req.seats) == REFERENCE_TABLE_SIZE else None
     try:
         for i, action in enumerate(actions):
             if i == seen:
                 before = _table(hand)
             if hand.phase == "betting" and hand.actor == hero:
                 ctx = decision_context(hand, req.seed, req.handNumber)
-                coaching.append(hero_feedback(ctx, action, world.model, world.reference))
+                coaching.append(hero_feedback(ctx, action, world.model, reference))
             hand.apply(action)
-            if i >= seen:
-                tables[i] = _table(hand)
+            tables[i] = _table(hand)
     except IllegalAction as exc:
         raise ValueError(str(exc)) from exc
     known = len(hand.history)
@@ -161,7 +155,7 @@ def play(req: HandRequest, data_dir: Path) -> HandResponse:
     step = run_until_human_turn(hand, seats, req.seed, req.handNumber, record)
     if step.waiting_for == hero and hand.phase == "betting":
         ctx = decision_context(hand, req.seed, req.handNumber)
-        coaching.append(hero_feedback(ctx, None, world.model, world.reference))
+        coaching.append(hero_feedback(ctx, None, world.model, reference))
     deal_order = _deal_order(hand)
     return _describe(
         req,
@@ -176,6 +170,8 @@ def play(req: HandRequest, data_dir: Path) -> HandResponse:
         tables,
         deal_order,
         coaching,
+        start,
+        reference is not None,
     )
 
 
@@ -213,6 +209,8 @@ def _describe(
     tables: dict[int, TableOut],
     deal_order: list[int],
     coaching: list[HeroFeedback],
+    start: TableOut,
+    has_reference: bool,
 ) -> HandResponse:
     names = {s.seat: HUMAN_NAME for s in req.seats if s.personaId is None}
     for s in req.seats:
@@ -222,14 +220,18 @@ def _describe(
     result = hand.result() if complete else None
     shown = result.shown if result else {}
     events: list[EventOut] = []
+    stacks = {s.seat: s.stack for s in start.seats}  # each seat's stack after the previous action
     for i, ((seat, act), street) in enumerate(zip(hand.history, hand.history_streets, strict=True)):
-        reason = think = None
+        think = None
         if i >= known and seat in bots and act.kind in ("fold", "check", "call", "bet", "raise"):
-            why = _reason(bots[seat], street, act)
-            if why:
-                reason = why[0]
+            close = _closeness(bots[seat], street)
+            if close is not None:
                 jitter = derive_rng(req.seed, req.handNumber, "think", i).random()
-                think = _think_ms(bots[seat], why[1], jitter)
+                think = _think_ms(bots[seat], close, jitter)
+        after = tables[i]
+        mine = next(x for x in after.seats if x.seat == seat)
+        put = stacks[seat] - mine.stack
+        stacks[seat] = mine.stack
         events.append(
             EventOut(
                 index=i,
@@ -237,9 +239,10 @@ def _describe(
                 street=street,
                 kind=act.kind,
                 amount=act.amount,
-                reason=reason,
+                put=put,
+                potAfter=after.pot,
                 thinkMs=think,
-                after=tables.get(i) if i >= seen else None,
+                after=after if i >= seen else None,
             )
         )
     persona_of = {s.seat: s.personaId for s in req.seats}
@@ -295,6 +298,7 @@ def _describe(
             button=next_button(list(stacks), req.button),
             stacks=stacks,
         )
+    note = None if has_reference else _no_chart_note(len(req.seats))
     return HandResponse(
         actions=[ActionIn(kind=a.kind, amount=a.amount) for a in hand.actions],
         events=events,
@@ -311,11 +315,15 @@ def _describe(
         complete=complete,
         result=result_out,
         next=next_out,
-        feedback=[_feedback_out(f) for f in coaching],
+        feedback=[_feedback_out(f, note) for f in coaching],
     )
 
 
-def _feedback_out(f: HeroFeedback) -> FeedbackOut:
+def _no_chart_note(players: int) -> str:
+    return f"No preflop chart reference for {players}-handed tables yet; equity is still shown."
+
+
+def _feedback_out(f: HeroFeedback, no_chart_note: str | None) -> FeedbackOut:
     chart = f.chart
     return FeedbackOut(
         street=f.street,
@@ -337,4 +345,5 @@ def _feedback_out(f: HeroFeedback) -> FeedbackOut:
         )
         if chart
         else None,
+        chartNote=no_chart_note if f.street == "preflop" and f.action is not None else None,
     )
