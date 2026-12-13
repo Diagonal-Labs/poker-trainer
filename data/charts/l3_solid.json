@@ -13,8 +13,8 @@
       ]
      },
      "ranges": {
-      "raise": "55+,A4s+,K9s+,QTs+,A8o+,KTo+",
-      "limp": "A3s,A7o,K8s:0.7"
+      "raise": "55+,A4s+,K9s+,QTs+,A8o+,KTo+,A7o:0.05",
+      "limp": "A3s,A7o:0.95,K8s:0.9"
      }
     },
     {
@@ -24,8 +24,8 @@
       ]
      },
      "ranges": {
-      "raise": "55+,A3s+,K7s+,Q9s+,A5o+,K9o+,QJo,A2s:0.45",
-      "limp": "K6s,JTs,QTo,A2s:0.55,44:0.5"
+      "raise": "55+,A3s+,K7s+,Q9s+,A5o+,K9o+,QJo,A2s:0.65",
+      "limp": "K6s,JTs,QTo,44:0.65,A2s:0.35"
      }
     },
     {
@@ -35,8 +35,8 @@
       ]
      },
      "ranges": {
-      "raise": "44+,A2s+,K5s+,Q8s+,J9s+,A3o+,K7o+,Q9o+,JTo,A2o:0.35",
-      "limp": "K4s-K3s,Q7s,K6o,T9s:0.7,A2o:0.65"
+      "raise": "44+,A2s+,K5s+,Q8s+,J9s+,A3o+,K7o+,Q9o+,JTo,A2o:0.4",
+      "limp": "K4s-K3s,Q7s,K6o,T9s:0.9,A2o:0.6"
      }
     },
     {
@@ -46,14 +46,14 @@
       ]
      },
      "ranges": {
-      "raise": "33+,A2s+,K2s+,Q4s+,J7s+,T8s+,A2o+,K4o+,Q7o+,J8o+,T9o,K3o:0.1",
-      "limp": "Q3s,J6s,98s,K2o,Q6o,K3o:0.9"
+      "raise": "33+,A2s+,K2s+,Q4s+,J7s+,T8s+,A2o+,K4o+,Q7o+,J8o+,T9o,K3o:0.2",
+      "limp": "Q3s,J6s,98s,K2o,Q6o,K3o:0.8,T7s:0.5"
      }
     },
     {
      "ranges": {
-      "raise": "44+,A2s+,K3s+,Q7s+,J9s+,T9s,A2o+,K6o+,Q9o+,JTo,J8s:0.7",
-      "limp": "33,Q6s,K5o,Q8o,J8s:0.3,J9o:0.2"
+      "raise": "44+,A2s+,K3s+,Q7s+,J9s+,T9s,A2o+,K6o+,Q9o+,JTo,J8s:0.95",
+      "limp": "33,Q6s,K5o,Q8o,J9o:0.3,J8s:0.05"
      }
     }
    ]
@@ -74,7 +74,7 @@
     {
      "ranges": {
       "raise": "55+,A5s+,K9s+,QJs,A8o+,KJo+,KTo:0.8",
-      "call": "44,A4s-A2s,K8s-K6s,QTs-Q9s,JTs,A7o-A5o,K9o,QTo+,A4o:0.75,KTo:0.2"
+      "call": "44,A4s-A2s,K8s-K6s,QTs-Q9s,JTs,A7o-A5o,K9o,QTo+,A4o:0.85,KTo:0.2"
      }
     }
    ]
@@ -89,7 +89,7 @@
      },
      "ranges": {
       "3bet": "77+,ATs+,AKo,AQo:0.95",
-      "call": "66,A9s-A7s,KTs+,AJo-ATo,KJo+,A9o:0.75,AQo:0.05"
+      "call": "66,A9s-A7s,KTs+,AJo-ATo,KJo+,A9o:0.85,AQo:0.05"
      }
     },
     {
@@ -99,14 +99,14 @@
       ]
      },
      "ranges": {
-      "3bet": "66+,ATs+,KQs,ATo+,A9s:0.6",
-      "call": "55,A8s-A2s,KJs-K7s,Q9s+,A9o-A5o,K9o+,QJo,A9s:0.4,JTs:0.15"
+      "3bet": "66+,ATs+,KQs,ATo+,A9s:0.7",
+      "call": "55,A8s-A2s,KJs-K7s,Q9s+,A9o-A5o,K9o+,QJo,JTs:0.7,A9s:0.3"
      }
     },
     {
      "ranges": {
-      "3bet": "66+,ATs+,KQs,ATo+,A9s:0.6",
-      "call": "55,A8s-A3s,KJs-K9s,QTs+,A9o-A7o,KTo+,K8s:0.5,A9s:0.4"
+      "3bet": "66+,ATs+,KQs,ATo+,A9s:0.7",
+      "call": "55,A8s-A3s,KJs-K9s,QTs+,A9o-A7o,KTo+,K8s:0.85,A9s:0.3"
      }
     }
    ]
@@ -115,8 +115,8 @@
    "rules": [
     {
      "ranges": {
-      "4bet": "77+,ATs+,AKo,AQo:0.6",
-      "call": "66,A9s-A8s,KJs+,AJo-ATo,KQo,AQo:0.4"
+      "4bet": "77+,AJs+,AKo:0.8",
+      "call": "66,ATs,KQs,AQo-AJo,ATo:0.6,AKo:0.2"
      }
     }
    ]

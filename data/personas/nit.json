@@ -3,7 +3,7 @@
  "id": "nit",
  "name": "Nit",
  "description": "Plays few hands and raises most of them.",
- "version": 1,
+ "version": 2,
  "skillLevel": 2,
  "preflop": {
   "chart": "l2_nit"
@@ -35,7 +35,18 @@
   ]
  },
  "biases": {
-  "riskAversion": 0.7
+  "riskAversion": 0.7,
+  "aggression": 0.0,
+  "tellLeakage": 0.15,
+  "sizingStyle": {
+   "favoredSizes": [
+    "bet_33",
+    "bet_66",
+    "raise_min"
+   ],
+   "strength": 0.7
+  },
+  "looseness": -0.1
  },
  "tempo": {
   "minSeconds": 1.0,

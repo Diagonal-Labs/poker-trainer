@@ -3,8 +3,10 @@ this bot believes (its perceived equity and price). Scores are in pot units, so 
 works at every pot size. Biases and habits adjust these scores afterwards; they are relative to this
 baseline ("calls more than he should").
 
-V1 formulas from the design doc, ignoring later streets. callBonus is a small flat stand-in for
-the implied odds and showdown value those formulas leave out; without it every bot over-folds:
+V1 formulas from the design doc, ignoring later streets. callBonus is a small flat correction for
+what those formulas leave out (implied odds and showdown value, against the cost of facing more
+bets later). It can be set per street (callBonusFlop, callBonusTurn, callBonusRiver); preflop and
+any street without its own value use callBonus:
   fold   0
   check  realization x equity
   call   realization x equity x (pot + call) / pot - perceived call cost + callBonus
@@ -51,7 +53,20 @@ def fold_equity(state: DecisionState, extra_ratio: float, tuning: Tuning) -> flo
     if state.facing_bet:
         each *= base["raiseFoldFactor"]
     each = min(each, base["maxFoldPerOpponent"])
-    return each ** len(state.active_opponents) if state.active_opponents else 0.0
+    # An opponent who has already called bets on earlier streets has shown a hand worth keeping:
+    # each such call multiplies their fold chance by callerFoldFactor.
+    caller = base.get("callerFoldFactor", 1.0)
+    result = 1.0
+    for opponent in state.active_opponents:
+        result *= each * caller**opponent.postflop_calls
+    return result if state.active_opponents else 0.0
+
+
+def call_bonus(state: DecisionState, tuning: Tuning) -> float:
+    """The flat call correction for this street (see the module docstring)."""
+    base = tuning.baseline
+    key = {"flop": "callBonusFlop", "turn": "callBonusTurn", "river": "callBonusRiver"}
+    return base.get(key.get(state.street, ""), base["callBonus"])
 
 
 def baseline_scores(
@@ -68,8 +83,8 @@ def baseline_scores(
         out.append(Candidate("check", "check", 0, r * eq))
     base = tuning.baseline
     if "call" in kinds:
-        # callBonus stands in for implied odds, which a call that puts the bot all-in does not have
-        implied = base["callBonus"] * max(1 - state.to_call / max(state.stack, 1), 0.0)
+        # the call bonus fades to nothing for a call that puts the bot all-in
+        implied = call_bonus(state, tuning) * max(1 - state.to_call / max(state.stack, 1), 0.0)
         value = r * eq * (pot + state.to_call) / pot - perception.call_cost + implied
         out.append(Candidate("call", "call", 0, value))
     for option in options:

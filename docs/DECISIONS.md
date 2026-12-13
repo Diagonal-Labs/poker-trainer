@@ -290,3 +290,21 @@ still shown. The "Debug tools" toggle and bot reasons are gone, and the API no l
 a Hand history panel (actions with chip amounts, pot, board per street, showdown, result) for the current hand and
 the last 25 hands of the session, kept in localStorage, with a Copy button. Events carry `put` and `potAfter`.
 Bots' reasoning is never shown. Peeking is unchanged. Preflop decision records are still read, only to pace thinking time.
+
+## Archetype realism: per-street call bonus, call-aware ranges, line-aware fold equity
+A 760k-hand HUD-stat study (`docs/archetype_validation.md`, `tools/hud_stats.py`) found the bots fold too much to
+flop c-bets, then call down and go to showdown far more often than real players. They also bluff more often into
+players who have already called. The nit, solid regular and LAG play alike postflop. The persona dials could not fix
+the first two problems, so three engine settings were added, all in `data/presets.json`:
+- `callBonusFlop`, `callBonusTurn` and `callBonusRiver` replace the single `callBonus` on those streets (it still
+  applies preflop). One value could not cut flop folding without raising showdown rates.
+- `opponentRanges` (`betNarrows`, `callNarrows`, `betFloor`, `callFloor`) moves the postflop range-narrowing
+  constants out of `decision_state.py`. `callNarrows` goes from 0.9 to 0.5, so a player who keeps calling is read as
+  strong.
+- `callerFoldFactor` (0.35): every bet an opponent called on an earlier street multiplies that opponent's fold chance.
+  Before this, fold equity depended only on bet size.
+The personas now have their own postflop biases (LAG aggression 1.0, solid 0.8, nit 0, fit-or-fold -0.4) and
+sizing styles: the nit and solid favour 33% and 66% bets with low tell leakage. Each persona's `version` went up by
+one. In the chart generator the nit, solid and LAG continue less often against 3-bets and 4-bets, and the maniac no
+longer open-limps. The design doc still describes a single `callBonus` and fixed range constants, so it needs the
+same update.

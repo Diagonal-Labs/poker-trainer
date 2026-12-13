@@ -85,7 +85,7 @@ def _forgot_chart(
     """A bot that forgot its chart decides like it does postflop: it reads the hand, prices the
     bet and picks fold, call or raise (at the size its chart would use)."""
     rng = ctx.rng
-    state = build_state(ctx)
+    state = build_state(ctx, tuning.narrowing)
     perception = perceive(state, profile, tuning, model, rng)
     raise_to = preflop_raise_to(info, ctx)
     can_raise = "raise" in ctx.legal.kinds or "bet" in ctx.legal.kinds
@@ -169,7 +169,7 @@ def decide_postflop(
     ctx: DecisionContext, profile: Profile, tuning: Tuning, model: EquityModel
 ) -> tuple[Action, PostflopRecord]:
     rng: random.Random = ctx.rng
-    state = build_state(ctx)
+    state = build_state(ctx, tuning.narrowing)
     perception = perceive(state, profile, tuning, model, rng)
     options: list[SizeOption] = postflop_menu(state, tuning)
     baseline = baseline_scores(state, perception, tuning, options)

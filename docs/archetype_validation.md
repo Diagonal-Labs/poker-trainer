@@ -1,6 +1,6 @@
 # Archetype validation: do the bots play like their real-world types?
 
-Analysis only. No bot behaviour was changed. Harness: `python tools/hud_stats.py` (new, reads every stat off the
+The fixes are now in. See "After the fixes" at the end. The analysis below describes the bots before them. Harness: `python tools/hud_stats.py` (new, reads every stat off the
 hand's action log).
 
 ## What was run
@@ -135,8 +135,61 @@ bot table is not a real population: results depend on who sits there, as the sol
 mixed vs 2.2 solo; fit-or-fold WTSD 31 vs 14.5). The existing persona `targetStats` are the author's estimates,
 and several are far from the published numbers above (nit WTSD 22-30, TAG c-bet 50-70).
 
-## Suggested follow-up PR (not started)
+## Suggested follow-up (superseded, see below)
 
 In order: (1) per-persona postflop biases and the `callBonus` fix, data only; (2) nit and solid `vs_3bet`
 and maniac limp chart edits; (3) fit-or-fold stickiness; (4) the street-dependent folding and c-bet dial, which
 need code. After each step, re-run `python tools/hud_stats.py --hands 100000 --seats 6` and the 9-seat run.
+
+## After the fixes
+
+The engine gained three settings (per-street call bonus, call-aware ranges, line-aware fold equity; see
+`docs/DECISIONS.md`). The personas got their own postflop biases and sizing, and the charts were refit. Both of the
+tester's observations were measured with a diagnostic that compares each bot's decision with its real equity against
+the opponents' actual cards (6 seats, 32k to 64k hands).
+
+**LAG kept raising and bluffing when the other player was clearly strong.** Preflop, the LAG now 4-bets 77+, ATs+,
+KQs and AKo (was 66+, A8s+, KTs+) and 5-bets 99+ (was 77+, ATs+). Postflop, bets with under 20% real equity on
+turn and river:
+
+| | turn, no one has called yet | turn, the opponent called before | river, no one called | river, the opponent called before |
+|---|---|---|---|---|
+| LAG before | 16% | 52% | 18% | 65% |
+| LAG after | 35% | 29% | 35% | 38% |
+| Solid before | 15% | 61% | 15% | 63% |
+| Solid after | 31% | 25% | 30% | 32% |
+
+Bots now bluff into a caller no more often than into a player who has shown nothing. Stabs when no one has shown
+strength went up, which is realistic and helps bring showdown rates down.
+
+**Nit overbet and pushed everyone out.** With 80% or more real equity, the share of bets of pot size or bigger fell
+from 48% to 9% for the nit and from 47% to 9% for the solid regular. Bets that make everyone fold fell from 49% to 39% for the nit.
+
+**HUD stats, 6 seats, 60k hands (before / after)**
+
+| | Dave | Fit-or-fold | LAG | Maniac | Nit | Solid |
+|---|---|---|---|---|---|---|
+| VPIP / PFR | 60/4.2 / 63/4.1 | 26/4.4 / 30/4.2 | 35.5/28.5 / 35/28 | 55.5/32 / 60/33.5 | 12/7.8 / 11/8.0 | 23/17.6 / 23/17.8 |
+| Limp % | 53 / 56 | 26 / 31 | 5.8 / 5.9 | 15.6 / 12.5 | 3.0 / 2.4 | 2.9 / 2.5 |
+| Fold to 3-bet | 1 / 1 | 39 / 38 | 52 / 56 | 22 / 17 | **32 / 60** | **51 / 61** |
+| Flop c-bet | 56 / 57 | 56 / 51 | **42 / 62** | 76 / 77 | 52 / 64 | **48 / 68** |
+| Turn barrel | 47 / 35 | 64 / 36 | **73 / 56** | **87 / 53** | 64 / 48 | **77 / 55** |
+| Fold to flop c-bet | 43 / 17 | 68 / 57 | **73 / 59** | **61 / 43** | **68 / 51** | **69 / 50** |
+| Fold to turn barrel | 29 / 38 | 59 / 52 | **20 / 41** | 27 / 29 | 35 / 53 | 25 / 38 |
+| AF | 0.6 / 0.5 | **4.9 / 2.5** | **2.2 / 3.1** | 5.5 / 4.6 | 2.4 / 2.8 | 2.1 / 2.6 |
+| WTSD | 40 / 39 | 31 / 30 | **34 / 28.5** | 34 / 33 | 36 / 33 | 35 / 31 |
+
+At 9 seats (40k hands) the gains carry over: solid and LAG fold to 3-bets 50% (were 40 and 45), c-bet 49 and 46
+(were 33 and 28), barrel 53 to 56 (were 74 to 76), fold to c-bets about 50 to 60 (were 67 to 74), and the nit folds
+to 3-bets 53% (was 24). WTSD fell 4 to 6 points for solid and LAG.
+
+**What is still off:**
+- **Nit WTSD.** 33% at 6 seats and 42% at 9, against a real 22 to 28%. Its opponents rarely bet hard enough to fold
+  it out. A further fix needs either more pressure from the opponents or a nit-specific river call setting.
+- **Showdown rates at 9 to 10 seats** are still high for everyone (solid 39, maniac 45, Dave 51).
+- **Table-size preflop drift** is unchanged. It needs charts per table size, which is a separate change.
+- **Check-raises from the solid and LAG nearly vanished** (about 0.3%, were 2.5%; real is about 5 to 8%). The cheaper
+  flop call now beats a check-raise bluff. The fit-or-fold still check-raises 14%.
+- **The maniac's AF** is 4.6 (sources say 5+). It also limps behind 12.5% of the time.
+- **Fit-or-fold VPIP** rose to 30 (target 20 to 28) after its negative stickiness was eased.
+- **Dave loses more** (-242 bb/100), because the regulars now value-bet him better.
